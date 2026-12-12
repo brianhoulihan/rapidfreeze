@@ -1,0 +1,22 @@
+{
+  "name": "rapid-freeze",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node build.mjs --serve",
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.js",
+    "test:browser": "npm run build && node tests/preview.mjs",
+    "benchmark": "node tests/performance.mjs"
+  },
+  "dependencies": {
+    "@fontsource/lilita-one": "5.2.6",
+    "@fontsource/nunito": "5.2.6",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10",
+    "playwright-core": "1.56.1"
+  }
+}

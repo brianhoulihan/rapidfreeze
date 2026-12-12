@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#83cfef">
+  <title>Rapid Freeze · River skating</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E%E2%9D%84%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="build/game.css">
+</head>
+<body data-mode="menu">
+  <svg xmlns="http://www.w3.org/2000/svg" class="sprites" aria-hidden="true">
+    <symbol id="star" viewBox="0 0 32 32">
+      <path fill="#f39421" stroke="#ffde60" stroke-width="2.2" d="M14.5 3q1.5-3 3 0l3.5 7 8 1.25q3 .4 1 2.6l-6 6 .95 8Q25 31 22.6 29L16 25.5 9 29q-2.6 1-2.2-1L8 20l-6-6q-2-2.3 1-2.75L11 10z"/>
+      <path fill="#ffd334" stroke="none" d="M16 2l4 9 10 1.6-7.1 6.9 1.1 6.3-8-4.3-8 4.3 1.1-6.3L2 12.6 12 11z"/>
+      <path d="M6.5 13l6-1L16 5" stroke="#fff7b0" stroke-width="2.2"/>
+    </symbol>
+    <symbol id="timer" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8.2"/><path d="M12 10v4l2.7 1.5M10 2h4m-2 0v3m7 2 1.5-1.5"/></symbol>
+    <symbol id="speaker" viewBox="0 0 24 24"><path fill="currentColor" stroke-width="1.6" d="M3 9h3l5-4v14l-5-4H3z"/><path d="M15 8.5a5 5 0 0 1 0 7m3-10.3a9 9 0 0 1 0 13.6"/></symbol>
+    <symbol id="muted" viewBox="0 0 24 24"><path fill="currentColor" stroke-width="1.6" d="M3 9h3l5-4v14l-5-4H3z"/><path d="m16 10 5 5m-5 0 5-5"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+    <symbol id="shrink" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4.5"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M5 4q0-2 2-1l13 8q1.7 1 0 2L7 21q-2 1-2-1z"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7" stroke-width="3.5"/></symbol>
+    <symbol id="left" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7" stroke-width="3"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" stroke-width="3"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+  </svg>
+
+  <main>
+    <canvas id="arena" aria-label="A skater on a frozen river. Steer with the left and right arrow keys or A and D."></canvas>
+    <header>
+      <div class="stats">
+        <div class="badge" aria-label="Points" title="Points">
+          <svg class="star"><use href="#star"/></svg><span id="score">100</span>
+        </div>
+        <button class="badge" id="duration" aria-label="Set run duration" title="Set run duration">
+          <svg><use href="#timer"/></svg><span id="clock">1:00</span><svg class="chevron"><use href="#down"/></svg>
+        </button>
+      </div>
+      <div class="tools">
+        <button id="help" class="circle" aria-label="How to play" title="How to play">?</button>
+        <button id="sound" class="circle" aria-label="Mute sound" title="Mute sound"><svg><use href="#speaker"/></svg></button>
+        <button id="screen" class="circle" aria-label="Full screen" title="Full screen"><svg><use href="#expand"/></svg></button>
+        <button id="stop" class="circle" aria-label="Pause" title="Pause"><svg><use href="#pause"/></svg></button>
+      </div>
+    </header>
+
+    <section id="intro" aria-label="Rapid Freeze">
+      <h1 aria-label="Rapid Freeze">
+        <svg viewBox="0 0 790 161" aria-hidden="true" class="wordmark">
+          <defs>
+            <linearGradient id="frost" x1="0" y1="0" x2="0" y2="1">
+              <stop offset=".42" stop-color="#fff"/><stop offset=".55" stop-color="#e7fbff"/>
+              <stop offset="1" stop-color="#8ae4ff"/>
+            </linearGradient>
+            <text id="letters" x="394" y="124" text-anchor="middle" textLength="730" lengthAdjust="spacingAndGlyphs">RAPID&#160;&#160;FREEZE</text>
+          </defs>
+          <g transform="translate(14 -3) skewX(-10)">
+            <use href="#letters" y="11" stroke="#d2f6ff" stroke-width="26"/>
+            <use href="#letters" stroke="#d2f6ff" stroke-width="26"/>
+            <use href="#letters" y="11" stroke="#103357" stroke-width="19"/>
+            <use href="#letters" y="4" stroke="#103357" stroke-width="19"/>
+            <use href="#letters" stroke="#103357" stroke-width="18"/>
+            <use href="#letters" y="6" fill="#338cc6"/>
+            <use href="#letters" fill="url(#frost)"/>
+          </g>
+        </svg>
+      </h1>
+      <div class="actions">
+        <button class="primary" id="start"><svg><use href="#play"/></svg>Start skating</button>
+        <div class="hint keys">
+          <kbd><svg><use href="#left"/></svg></kbd><kbd><svg><use href="#right"/></svg></kbd>
+          <span>or</span><kbd>A</kbd><kbd>D</kbd><span>to steer</span>
+        </div>
+        <div class="hint tap">Hold left or right to steer</div>
+      </div>
+    </section>
+    <div id="steer">
+      <button aria-label="Steer left" data-dir="-1"><svg><use href="#left"/></svg></button>
+      <button aria-label="Steer right" data-dir="1"><svg><use href="#right"/></svg></button>
+    </div>
+    <div id="penalty" role="status"></div>
+    <div id="error" hidden>Rapid Freeze needs WebGL 2. Please enable graphics acceleration and reload.</div>
+  </main>
+  <dialog id="panel" aria-labelledby="panelTitle">
+    <button class="close" aria-label="Close"><svg><use href="#close"/></svg></button>
+    <h2 id="panelTitle"></h2>
+    <form id="length" hidden>
+      <label for="seconds">Run length in seconds</label>
+      <div id="choices">
+        <button type="button">30</button><button type="button">60</button><button type="button">90</button><button type="button">120</button>
+      </div>
+      <input id="seconds" type="number" inputmode="numeric" min="1" max="3600" required value="60">
+      <button class="primary">Set time</button>
+    </form>
+    <section id="guide" hidden>
+      <p>Start with 100 points. Keep as many as you can until time runs out.</p>
+      <p class="keys">Steer with <b>← →</b> or <b>A D</b>. Use <b>Space</b> to pause.</p>
+      <p class="tap">Press and hold the left or right side of the ice to steer.</p>
+      <ul id="costs"></ul>
+      <button class="primary" id="okay">Got it</button>
+    </section>
+    <section id="break" hidden>
+      <button class="primary" id="resume"><svg><use href="#play"/></svg>Resume</button>
+      <button class="secondary" id="restart">Restart run</button>
+      <button class="secondary home">Main menu</button>
+    </section>
+    <section id="result" hidden>
+      <div id="finalScore"><svg class="star"><use href="#star"/></svg><span></span></div>
+      <p id="summary"></p>
+      <ul id="totals"></ul>
+      <button class="primary" id="replay">Skate again</button>
+      <button class="secondary home">Main menu</button>
+    </section>
+  </dialog>
+  <script src="build/game.js"></script>
+</body>
+</html>
