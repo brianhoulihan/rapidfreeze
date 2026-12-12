@@ -13,7 +13,9 @@ try {
   const time = new Date('2025-01-01T12:00:00Z');
   await page.clock.install({ time });
   await page.clock.pauseAt(new Date(time.valueOf() + 1000));
-  await page.goto(gameURL);
+  const live = process.argv.includes('--live');
+  const response = await page.goto(live ? 'https://brianhoulihan.github.io/rapidfreeze/' : gameURL);
+  if (live) assert.equal(response.status(), 200, 'GitHub Pages should serve the game');
   await page.evaluate(() => document.fonts.ready);
   const click = (selector) => page.locator(selector).click();
   const label = (selector) => page.locator(selector).innerText();
@@ -26,8 +28,19 @@ try {
   assert.equal(await label('#clock'), '1:00');
   assert.equal(await label('#score'), '100');
   await capture('menu');
+  const selected = (id) => page.locator(id).getAttribute('aria-pressed');
+  assert.equal(await selected('#day'), 'true');
+  await click('#dusk');
+  assert.equal(await selected('#day'), 'false');
+  assert.equal(await selected('#dusk'), 'true');
+  await capture('dusk');
+  await click('#day');
+  assert.equal(await selected('#day'), 'true');
+  assert.deepEqual(errors, [], 'Scene should render without errors at startup');
   for (const [width, height] of [
     [320, 600],
+    [480, 360],
+    [768, 1024],
     [667, 375],
     [844, 390],
     [900, 650],
@@ -45,11 +58,15 @@ try {
       return (
         (title.top < stats.bottom && (title.left < stats.right || title.right > tools.left)) ||
         stats.right > tools.left ||
-        rect('.actions').bottom > innerHeight
+        rect('.actions').bottom > innerHeight ||
+        rect('#lighting').right > innerWidth ||
+        (rect('#lighting').right > rect('#start').left && rect('#lighting').bottom > rect('#start').top) ||
+        (rect('#lighting').right > title.left && rect('#lighting').top < title.bottom)
       );
     });
     assert.equal(overlap, false, `Controls overlap at ${width}×${height}`);
   }
+  await click('#dusk');
   await click('#help');
   assert.match(await label('#costs'), /Riverbank/);
   await click('#okay');
@@ -58,7 +75,8 @@ try {
   await click('#sound');
   await click('#start');
   await step(1100);
-  await capture('play');
+  assert.equal(await page.locator('#lighting').isVisible(), false);
+  await capture('dusk-play');
   await step(1450);
   assert.equal(await label('#score'), '85');
   await capture('fall');
@@ -71,7 +89,7 @@ try {
   await click('#resume');
   assert.equal(await mode(), 'play');
   await step(9150);
-  await capture('course');
+  await capture('dusk-field');
   await page.keyboard.press('Escape');
   await click('#restart');
   await page.keyboard.down('ArrowLeft');
@@ -87,15 +105,26 @@ try {
   await step(850);
   await page.keyboard.up('KeyD');
   assert.match(await label('#penalty'), /Riverbank/);
-  await step(61000);
+  await step(17000);
+  await capture('forest');
+  await step(5200);
+  await capture('bend');
+  await step(16700);
+  await capture('downstream');
+  await step(22100);
   assert.equal(await mode(), 'ended');
   await capture('finish');
   await click('#replay');
+  assert.equal(await selected('#dusk'), 'true');
   assert.equal(await label('#score'), '100');
   await click('#stop');
   await click('#break .home');
   await page.setViewportSize({ width: 390, height: 844 });
   await step(20);
+  assert.equal(await selected('#dusk'), 'true');
+  await capture('dusk-mobile');
+  await click('#day');
+  assert.equal(await selected('#dusk'), 'false');
   await capture('mobile');
   await click('#duration');
   await click('#choices button:last-child');

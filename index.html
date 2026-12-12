@@ -16,6 +16,8 @@
       <path d="M6.5 13l6-1L16 5" stroke="#fff7b0" stroke-width="2.2"/>
     </symbol>
     <symbol id="timer" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8.2"/><path d="M12 10v4l2.7 1.5M10 2h4m-2 0v3m7 2 1.5-1.5"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6" fill="currentColor" stroke="none"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19"/></symbol>
+    <symbol id="sunset" viewBox="0 0 24 24"><path d="M12 3v2M4.6 6.2 6 7.6m12 0 1.4-1.4M2 12h1.5m17 0H22M2 16h20M6 20h12"/><path d="M6.5 14a5.5 5.5 0 0 1 11 0" stroke="none" fill="currentColor"/></symbol>
     <symbol id="speaker" viewBox="0 0 24 24"><path fill="currentColor" stroke-width="1.6" d="M3 9h3l5-4v14l-5-4H3z"/><path d="M15 8.5a5 5 0 0 1 0 7m3-10.3a9 9 0 0 1 0 13.6"/></symbol>
     <symbol id="muted" viewBox="0 0 24 24"><path fill="currentColor" stroke-width="1.6" d="M3 9h3l5-4v14l-5-4H3z"/><path d="m16 10 5 5m-5 0 5-5"/></symbol>
     <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
@@ -68,6 +70,10 @@
           </g>
         </svg>
       </h1>
+      <div id="lighting" role="group" aria-label="Time of day">
+        <button id="day" aria-pressed="true"><svg aria-hidden="true"><use href="#sun"/></svg>Day</button>
+        <button id="dusk" aria-pressed="false"><svg aria-hidden="true"><use href="#sunset"/></svg>Dusk</button>
+      </div>
       <div class="actions">
         <button class="primary" id="start"><svg><use href="#play"/></svg>Start skating</button>
         <div class="hint keys">

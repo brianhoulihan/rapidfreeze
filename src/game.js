@@ -15,9 +15,9 @@ let seconds = 60,
   mode = 'menu',
   muted = false,
   last = performance.now();
-let paint, previousImpact, clearHit;
+let paint, setDusk, previousImpact, clearHit;
 try {
-  paint = createScene($('arena'));
+  ({ paint, setDusk } = createScene($('arena')));
 } catch (err) {
   $('error').hidden = false;
   throw err;
@@ -108,6 +108,18 @@ function end() {
   $('totals').innerHTML = breakdown(true);
   openPanel(run.points === 100 ? 'Perfect run!' : 'Run complete', 'result');
   sound.finish();
+}
+
+for (const button of $('lighting').children) {
+  button.onclick = () => {
+    if (button.getAttribute('aria-pressed') === 'true') return;
+    const dusk = button.id === 'dusk';
+    document.body.dataset.light = button.id;
+    $('day').setAttribute('aria-pressed', String(!dusk));
+    $('dusk').setAttribute('aria-pressed', String(dusk));
+    setDusk(dusk);
+    paint(run, 0, true, false);
+  };
 }
 
 $('start').onclick = $('restart').onclick = $('replay').onclick = start;

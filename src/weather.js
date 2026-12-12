@@ -1,57 +1,82 @@
 import * as T from 'three';
-import { Shapes, add, mix, clamp, rgb, tau } from './geometry.js';
+import { add, mix, clamp, rgb } from './geometry.js';
+import { noise } from './terrain.js';
 import { randomStream } from './course.js';
 
-function mountains(seed, count, distance, altitude) {
-  const rand = randomStream(seed);
-  const b = new Shapes(),
-    last = [],
-    n = count * 9;
-  const peaks = Array.from({ length: count }, () => altitude * (0.42 + rand() * 0.59));
-  const levels = 9;
-  for (let i = 0; i <= n; i++) {
-    const a = (tau * i) / n;
-    const m = (i % 9) / 9;
-    const peak = Math.floor(i / 9);
-    const high = mix(peaks[peak % count], peaks[(peak + 1) % count], m) + (rand() - 0.5) * 6;
-    let prev;
-    for (let k = 0; k <= levels; k++) {
-      const f = k / levels,
-        d = distance + f * (high * 1.23) + rand() * 5;
-      const r = a + (rand() - 0.5) * 0.016;
-      const p = [Math.sin(r) * d, f * (high + 9) - 9 + (rand() - 0.5) * 4, -Math.cos(r) * d];
-      if (i && k) {
-        const faces = [
-          [last[k - 1], prev, p],
-          [last[k - 1], p, last[k]],
-        ];
-        for (const [u, v, w] of faces) {
-          const normal = new T.Triangle(...[u, v, w].map((pt) => new T.Vector3(...pt))).getNormal(
-            new T.Vector3(),
-          );
-          if (normal.y < 0) normal.negate();
-          const light = clamp((normal.y - normal.x * 0.95) * 0.8);
-          const snowy = normal.y > 0.68 - rand() * 0.18 || (f > 0.92 && normal.y > 0.38);
-          const color = snowy
-            ? rgb(0x97b5d5).lerp(rgb(0xfffbec), light)
-            : rgb(0x50759b).lerp(rgb(0xadc8e2), light * 0.78);
-          color.lerp(rgb(0xd7eeff), clamp(1.1 - f, 0.15, 0.89));
-          b.tri(u, v, w, color);
-        }
+// Fold ridges into each other on several scales. More snow stays on the
+// shallow faces. Sheer cuts reveal cool rock beneath the sunlit summits.
+function mountains(dusk) {
+  const cols=1210, rows=62;
+  const positions=[],colors=[],indices=[];
+  const peaks=[
+    [-1.95,34],[-1.67,41],[-1.45,29],[-1.29,50],[-1.07,28],[-.92,39],
+    [-.74,23],[-.53,49],[-.38,33],[-.24,25],[-.16,31],[-.04,26],
+    [.117,48],[.21,40],[.26,44],[.44,23],[.57,38],[.66,30],[.84,48],
+    [1.07,26],[1.15,36],[1.3,43],[1.49,21],[1.73,48],[1.95,34]
+  ];
+  let peak=0;
+  for(let i=0;i<=cols;i++) {
+    const a=3.9*(i/cols-.5);
+    while(peak<peaks.length-2 && peaks[peak+1][0]<a) peak++;
+    const [a0,h0]=peaks[peak], [a1,h1]=peaks[peak+1];
+    const summit=mix(h0,h1,(a-a0)/(a1-a0))*.84 + (noise(a*43,1)-.5)*3+(noise(a*155,2)-.5)*1.5;
+    for(let j=0;j<=rows;j++) {
+      const t=j/rows;
+      const radius=139+73*t+2.4*noise(6*a,t*3);
+      const u=a*11+noise(a*18,t*4)*.31+t*.66;
+      const gullies=Math.abs(noise(u*1.5,t*1.8)-.51)*14
+        +Math.abs(noise(u*4,t*6)-.5)*7+Math.abs(noise(a*137,t*13)-.5)*3.6;
+      const h=(summit+6)*t-6+(gullies-6)*(.97-.71*t**3)+(noise(a*361,t*27)-.5)*1.08;
+      positions.push(Math.sin(a)*radius,h,-Math.cos(a)*radius);
+      if(i && j){
+        const k=positions.length/3-1;
+        indices.push(k-rows-2,k-1,k,k-rows-2,k,k-rows-1);
       }
-      if (k) last[k - 1] = prev;
-      prev = p;
     }
-    last[levels] = prev;
   }
-  return b.mesh(false, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false }));
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const normal=geo.attributes.normal;
+  const sun=new T.Vector3(-1,.89,-.23).normalize();
+  const n=new T.Vector3();
+  const sky=rgb(0xcce3fa),lightSnow=rgb(0xfff6df),stone=rgb(0x425877);
+  for(let i=0;i<normal.count;i++) {
+    const h=positions[i*3+1],x=positions[i*3];
+    n.fromBufferAttribute(normal,i);
+    if(n.y<0) n.negate();
+    const sunlit=clamp(n.dot(sun)*1.25+.06);
+    const strata=noise(x*.34,h*1.5);
+    const cover=clamp((n.y-.58+strata*.22)*6+(h-27)*.057);
+    const c=stone.clone().multiplyScalar(.73+.51*strata+sunlit*.75);
+    c.lerp(rgb(0x93b2d2).lerp(lightSnow,sunlit),cover);
+    c.lerp(sky,.29+.69*clamp(1-h/37)**1.36);
+    colors.push(c.r,c.g,c.b);
+  }
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  const material = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.dusk = dusk;
+    shader.vertexShader = 'uniform bool dusk;\n' + shader.vertexShader.replace('#include <color_vertex>', `
+      #include <color_vertex>
+      if (dusk) {
+        float crest = smoothstep(8., 38., position.y);
+        float light = smoothstep(.43, .89, color.r);
+        vec3 rock = mix(vec3(.065,.028,.12), vec3(.56,.165,.208), light * crest);
+        vColor = mix(vec3(.47,.208,.335), rock, .35 + .65*crest);
+      }
+    `);
+  };
+  return new T.Mesh(geo, material);
 }
 
-export function sky(scene) {
+export function sky(scene, dusk) {
   const group = add(scene, new T.Group());
   const dome = new T.Mesh(
     new T.SphereGeometry(430, 32, 22),
     new T.ShaderMaterial({
+      uniforms: { dusk },
       side: T.BackSide,
       depthWrite: false,
       vertexShader: `
@@ -62,6 +87,7 @@ export function sky(scene) {
       }`,
       fragmentShader: `
       varying vec3 viewDir;
+      uniform bool dusk;
       float hash(vec2 p) {
         return fract(17.7*fract(dot(mod(p,289.),vec2(0.318309,0.367879)))*fract(p.x*0.207+p.y*0.537));
       }
@@ -72,7 +98,7 @@ export function sky(scene) {
       void main(){
         vec3 d=normalize(viewDir);
         float h=max(0.,d.y);
-        vec3 sky=mix(vec3(.89,.98,1.),vec3(.04,.39,.81),smoothstep(.012,.387,h));
+        vec3 sky=mix(vec3(.89,.98,1.),vec3(.057,.365,.732),smoothstep(.012,.387,h));
         sky=mix(sky,vec3(.025,.22,.59),smoothstep(.44,.9,h));
         vec2 p=d.xz*2.65/(h+.075);
         float cloud=noise(p)*.60+noise(p*2.6)*.23+noise(p*6.)*.11+noise(p*12.)*.06;
@@ -81,6 +107,25 @@ export function sky(scene) {
         sky=mix(sky,vec3(1.,.92,.71),exp(-sun*5.8)*.86);
         sky+=vec3(1.,.84,.55)*exp(-sun*15.)*.86;
         sky+=vec3(1.,1.,.91)*(1.-smoothstep(.038,.041,sun));
+        if (dusk) {
+          // The sun stays over the same mountain pass as the river bends.
+          vec3 sunset = normalize(vec3(.386, .167, -.922));
+          float radius = length(d - sunset);
+          float glow = exp(-radius * 3.6);
+          float level = h + .045*(cloud-.46) - .042*glow;
+          vec3 evening = mix(vec3(1.,.245,.044), vec3(.92,.13,.175), smoothstep(.085,.225,level));
+          evening = mix(evening,vec3(.134,.043,.309),smoothstep(.155,.294,level));
+          evening = mix(evening,vec3(.036,.018,.131),smoothstep(.285,.55,level));
+          vec2 wind = vec2(atan(d.x,-d.z)*3.4, h*24.);
+          wind.y += .45*sin(wind.x*2.1)+.81*cloud;
+          float mist = .56*noise(wind)+.28*noise(wind*2.6)+.16*noise(wind*6.4);
+          vec3 cirrus = mix(vec3(1.,.38,.142),vec3(.328,.099,.42),smoothstep(.14,.324,h));
+          evening = mix(evening,cirrus,smoothstep(.44,.80,mist)*.69);
+          float halo = 1. - .95*smoothstep(.18,.35,h);
+          evening += (vec3(1.,.32,.047)*glow*.8 + vec3(1.,.55,.17)*exp(-radius*13.))*halo;
+          float disc = 1.-smoothstep(.032,.034,radius);
+          sky = mix(evening,vec3(1.,.93,.58),disc);
+        }
         gl_FragColor=vec4(sky,1.);
         #include <colorspace_fragment>
       }`,
@@ -88,7 +133,7 @@ export function sky(scene) {
   );
   dome.renderOrder = -100;
   group.add(dome);
-  group.add(mountains(107, 23, 147, 41));
+  group.add(mountains(dusk));
   return (camera) => group.position.set(camera.position.x, 0, camera.position.z);
 }
 

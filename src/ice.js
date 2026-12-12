@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { add, Shapes, tau } from './geometry.js';
 import { randomStream, center, width } from './course.js';
+import { landscapeMaterial } from './terrain.js';
 
 function surfaceMap() {
   // Red stores frost, green stores fractures, blue distorts the reflection.
@@ -57,13 +58,14 @@ function surfaceMap() {
   return map;
 }
 
-export function river(scene) {
+export function river(scene, dusk) {
   const target = new T.WebGLRenderTarget(640, 360);
   const mirror = new T.PerspectiveCamera();
-  const mat = new T.MeshLambertMaterial({ color: 0x70c9e6, side: T.DoubleSide });
+  const mat = new T.MeshLambertMaterial({ color: 0x71b1ca, side: T.DoubleSide });
   const size = new T.Vector2();
   const map = surfaceMap();
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.dusk = dusk;
     shader.uniforms.iceMap = { value: map };
     shader.uniforms.reflection = { value: target.texture };
     shader.uniforms.screenSize = { value: size };
@@ -80,7 +82,7 @@ export function river(scene) {
       );
     shader.fragmentShader =
       vars +
-      'uniform sampler2D iceMap,reflection; uniform vec2 screenSize;\n' +
+      'uniform sampler2D iceMap,reflection; uniform vec2 screenSize; uniform bool dusk;\n' +
       shader.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -88,9 +90,11 @@ export function river(scene) {
         vec2 uvIce=icePos.xz/18.;
         vec3 detail=texture2D(iceMap,uvIce).rgb;
         float grain=texture2D(iceMap,uvIce*vec2(.55,.76)+.3).b;
-        float edge=smoothstep(.67,1.,abs(across)+detail.b*.14-.03);
+        float edge=smoothstep(.68,1.,abs(across)+detail.b*.185-.029);
+        float bloom=texture2D(iceMap,uvIce*.37).b;
+        diffuseColor.rgb*=.86+bloom*.51;
         diffuseColor.rgb*=.89+grain*.45;
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.63,.89,1.),edge*.84);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.84,.98),edge*.84);
       `,
         )
         .replace(
@@ -101,9 +105,21 @@ export function river(scene) {
         refl+=vec2(detail.b-.26,grain-.24)*.021;
         vec3 reflected=texture2D(reflection,clamp(refl,0.,1.)).rgb;
         float fresnel=1.-normalize(cameraPosition-icePos).y;
-        outgoingLight=mix(outgoingLight,reflected,(.18+.50*fresnel*fresnel)*(1.-edge*.8));
-        float frost=clamp(detail.r*.95+detail.g*.86+edge*grain,0.,1.);
-        outgoingLight=mix(outgoingLight,vec3(.92,.98,1.),frost);
+        outgoingLight=mix(outgoingLight,reflected,(.17+.48*fresnel*fresnel)*(1.-edge*.8));
+        float frost=clamp(detail.r*.93+detail.g*.78+edge*grain*1.25,0.,1.);
+        vec3 frostColor = vec3(.92,.98,1.);
+        if (dusk) {
+          vec3 view = normalize(icePos - cameraPosition);
+          vec2 sun = normalize(vec2(.386,-.922));
+          float offset = length(normalize(view.xz)-sun) + (grain-.22)*.082;
+          float strip = exp(-abs(offset)*13.)*(.35+detail.b+grain);
+          float warmth = strip*smoothstep(.23,.91,fresnel);
+          outgoingLight *= vec3(.95,.83,1.20);
+          outgoingLight += vec3(.049,.018,.065)*(.57+fresnel);
+          outgoingLight += vec3(1.,.362,.047)*warmth*(1.-edge);
+          frostColor = mix(vec3(.60,.48,.83),vec3(1.,.73,.45),warmth);
+        }
+        outgoingLight=mix(outgoingLight,frostColor,frost);
         #include <opaque_fragment>
       `,
         );
@@ -143,19 +159,19 @@ export function river(scene) {
 }
 
 function hole(b, rand) {
-  const n = 17;
+  const n = 37;
   const points = Array.from({ length: n }, (_, i) => {
     const a = (tau * i) / n,
-      length = 0.88 + rand() * 0.23;
+      length = 0.94 + rand() * 0.13 + Math.sin(4*a)*.068;
     return [Math.cos(a) * length * 1.24, Math.sin(a) * length, rand()];
   });
   const rim = (r, h, depth = 0) => points.map(([x, z, f]) => [x * r, h + f * depth, z * r]);
   const water = rim(1, 0.023);
-  for (let i = 0; i < n; i++) b.tri([0, 0.025, 0], water[i], water[(i + 1) % n], 0x073553);
-  b.join(rim(0.91, 0.026), rim(0.99, 0.033), 0x0c607e);
-  b.join(rim(0.99, 0.031), rim(1, 0.07, 0.09), 0x2a99c6);
-  b.join(rim(1, 0.07, 0.09), rim(1.14, 0.06, 0.065), 0xcaf6ff);
-  b.join(rim(1.14, 0.06, 0.065), rim(1.18, 0.008), 0x75bbdf);
+  for (let i = 0; i < n; i++) b.tri([0, 0.025, 0], water[i], water[(i + 1) % n], 0x082741);
+  b.join(rim(0.925, 0.026), rim(0.99, 0.033), 0x10405b);
+  b.join(rim(0.99, 0.031), rim(1, 0.07, 0.09), 0x5394ad);
+  b.join(rim(1, 0.07, 0.09), rim(1.12, 0.054, 0.043), ()=>rand()>.5?0xceeffa:0xb5dfea);
+  b.join(rim(1.12, 0.054, 0.043), rim(1.18, 0.008), 0x91bdd1);
   for (let i = 0; i < 16; i++) {
     const a = (tau * i) / 16,
       x = Math.cos(a),
@@ -168,13 +184,6 @@ function hole(b, rand) {
       [cx + r, 0.012, cz + 0.04],
       [cx + r * 0.3, 0.03 + rand() * 0.08, cz + r],
       0xc7f1ff,
-    );
-    const q = rand() * 0.8;
-    b.tri(
-      [q * x, 0.031, q * z],
-      [q * x + 0.17, 0.031, q * z],
-      [q * x + 0.12, 0.031, q * z + 0.035],
-      0x1a6686,
     );
     if (i % 2 === 0)
       b.tri(
@@ -209,11 +218,41 @@ function branch(b, rand) {
   stick([-0.96, 0.47, 0.02], [-1.32, 0.65, -0.1], 0.04, 0.008);
   stick([-0.72, 0.18, 0.03], [-0.4, 0.23, 0.51], 0.06, 0.023);
   stick([-0.4, 0.23, 0.51], [0.05, 0.26, 0.65], 0.032, 0.013);
+  for(const tip of [[.64,.73,-.43], [1.17,.24,.61], [-1.32,.65,-.1], [0,.81,-.38]]) {
+    const side=Math.sign(tip[0])||1;
+    const fork=[tip[0]+side*(.05+.126*rand()),tip[1]+.12*rand(),tip[2]+.1*rand()];
+    stick(tip,fork,.023,.012);
+    stick(fork,[fork[0]+side*.13,fork[1]+rand()*.13,fork[2]-.18],.013,.003);
+    stick(fork,[fork[0]+side*.04,fork[1]+rand()*.17,fork[2]+.09],.011,.002);
+  }
 }
 
 export function hazards(scene) {
   const shown = new Map();
+  const bark=landscapeMaterial();
+  const water=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
+  const time={value:0};
+  water.onBeforeCompile=shader=>{
+    shader.uniforms.seconds=time;
+    shader.vertexShader='varying vec3 point;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      point=position;
+    `);
+    shader.fragmentShader='varying vec3 point; uniform float seconds;\n'+shader.fragmentShader.replace(
+      '#include <opaque_fragment>',`
+      if(vColor.b<.16){
+        vec2 p=point.xz;
+        float phase=sin(8.*p.x+seconds*1.1)*sin(p.y*12.-seconds)+cos(7.*p.y-p.x*6.);
+        float wave=sin(p.y*58.+p.x*4.+2.*seconds+phase)+sin(p.y*91.-p.x*6.-seconds)+.6*sin(p.x*17.+p.y*46.+phase);
+        float light=smoothstep(1.48,2.69,wave)*(.56-.38*p.y);
+        float sky=clamp(.44-p.y*.47,0.,1.);
+        outgoingLight+=vec3(.028,.076,.11)*sky*sky + light*vec3(.16,.29,.43);
+      }
+      #include <opaque_fragment>
+    `);
+  };
   return (run) => {
+    time.value=run.time;
     const visible = new Set();
     for (let i = Math.max(0, run.first - 3); i < run.course.length; i++) {
       const obstacle = run.course[i];
@@ -224,7 +263,7 @@ export function hazards(scene) {
       if (shown.has(obstacle)) continue;
       const b = new Shapes();
       (kind === 'hole' ? hole : branch)(b, randomStream(seed));
-      const mesh = add(scene, b.mesh(kind === 'branch'), center(s) + offset, 0, -s);
+      const mesh = add(scene, b.mesh(kind === 'branch',kind==='branch'?bark:water), center(s) + offset, 0, -s);
       if (kind === 'hole') mesh.layers.set(1);
       shown.set(obstacle, mesh);
     }

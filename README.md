@@ -4,7 +4,11 @@ Skate down a winding frozen river through snowy forests and fields. Keep as many
 
 ## Play
 
+[Play Rapid Freeze in your browser](https://brianhoulihan.github.io/rapidfreeze/). No installation is needed.
+
 Open **Rapid Freeze.html** in a WebGL 2 browser. The standalone file includes the game, fonts, and audio synthesis, so it works offline. If you have only the source files, follow the build steps below.
+
+Choose **Day** or **Dusk** on the start screen. The preview changes immediately, and your choice stays active for replays. Both modes use the same course and scoring. A fresh page opens in Day mode.
 
 The run lasts 60 seconds by default. Select the timer before starting to pick a preset or enter 1–3,600 whole seconds.
 
@@ -25,10 +29,15 @@ npm run build
 
 This writes the portable **Rapid Freeze.html** file and the assets under `build/` used by `index.html`. For development, `npm run dev` watches the source and serves it at [localhost](http://127.0.0.1:5173/). Refresh the browser after changes.
 
+## Publish
+
+Pushing to `master` runs the [Pages workflow](.github/workflows/pages.yml). It runs the tests, builds the game, and publishes the standalone HTML as `index.html`. The site has no external assets to upload separately.
+
 ## Verify
 
 - `npm test` checks the simulation, scoring, and course generation.
 - `npm run test:browser` builds the game, tests the controls in headless Chrome, and saves screenshots under `build/`.
+- `node tests/preview.mjs --live` runs those browser checks against the published game after a deployment.
 - `npm run benchmark` runs a ten-second frame timing sample against the most recent build.
 
 The browser checks look for Chrome or Edge on Windows and Chrome or Chromium on Linux. Set `CHROME_PATH` to select another Chromium executable.
