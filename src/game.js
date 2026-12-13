@@ -110,16 +110,18 @@ function end() {
   sound.finish();
 }
 
+function selectLighting(light) {
+  if (document.body.dataset.light === light) return;
+  const dusk = light === 'dusk';
+  document.body.dataset.light = light;
+  $('day').setAttribute('aria-pressed', String(!dusk));
+  $('dusk').setAttribute('aria-pressed', String(dusk));
+  setDusk(dusk);
+  paint(run, 0, true, false);
+}
+
 for (const button of $('lighting').children) {
-  button.onclick = () => {
-    if (button.getAttribute('aria-pressed') === 'true') return;
-    const dusk = button.id === 'dusk';
-    document.body.dataset.light = button.id;
-    $('day').setAttribute('aria-pressed', String(!dusk));
-    $('dusk').setAttribute('aria-pressed', String(dusk));
-    setDusk(dusk);
-    paint(run, 0, true, false);
-  };
+  button.onclick = () => selectLighting(button.id);
 }
 
 $('start').onclick = $('restart').onclick = $('replay').onclick = start;
@@ -256,5 +258,5 @@ function frame(t) {
   last = t;
 }
 window.addEventListener('resize', () => paint(run, 0, mode === 'menu', false));
-paint(run, 0, true, false);
+selectLighting('dusk');
 requestAnimationFrame(frame);

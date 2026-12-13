@@ -8,7 +8,7 @@ Skate down a winding frozen river through snowy forests and fields. Keep as many
 
 Open **Rapid Freeze.html** in a WebGL 2 browser. The standalone file includes the game, fonts, and audio synthesis, so it works offline. If you have only the source files, follow the build steps below.
 
-Choose **Day** or **Dusk** on the start screen. The preview changes immediately, and your choice stays active for replays. Both modes use the same course and scoring. A fresh page opens in Day mode.
+The game opens in **Dusk** mode. Choose **Day** on the start screen for daylight. The preview changes immediately, and your choice stays active for replays. Both modes use the same course and scoring.
 
 The run lasts 60 seconds by default. Select the timer before starting to pick a preset or enter 1–3,600 whole seconds.
 

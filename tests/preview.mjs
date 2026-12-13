@@ -29,13 +29,13 @@ try {
   assert.equal(await label('#score'), '100');
   await capture('menu');
   const selected = (id) => page.locator(id).getAttribute('aria-pressed');
-  assert.equal(await selected('#day'), 'true');
-  await click('#dusk');
+  assert.equal(await page.locator('body').getAttribute('data-light'), 'dusk');
   assert.equal(await selected('#day'), 'false');
   assert.equal(await selected('#dusk'), 'true');
-  await capture('dusk');
   await click('#day');
   assert.equal(await selected('#day'), 'true');
+  assert.equal(await selected('#dusk'), 'false');
+  await capture('day');
   assert.deepEqual(errors, [], 'Scene should render without errors at startup');
   for (const [width, height] of [
     [320, 600],
@@ -67,6 +67,7 @@ try {
     assert.equal(overlap, false, `Controls overlap at ${width}×${height}`);
   }
   await click('#dusk');
+  assert.equal(await selected('#dusk'), 'true');
   await click('#help');
   assert.match(await label('#costs'), /Riverbank/);
   await click('#okay');

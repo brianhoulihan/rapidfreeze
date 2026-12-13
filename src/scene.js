@@ -71,7 +71,6 @@ export function createScene(canvas) {
     else lightOffset.set(-29, 35, -18);
     resize();
   }
-  setDusk(false);
   window.addEventListener('resize', resize);
   let chase = 0,
     frames = 0,
