@@ -48,6 +48,8 @@ Use a Unity account eligible for Personal with a free activation available and a
 
 Select **Actions → iOS TestFlight → Run workflow**, select **master**, then run it. A push to master that changes Unity source or this workflow also requests a release when the head commit message contains `[testflight]`. Other matching pushes run checks only. If either set of credentials is missing, the summary reports a skipped upload.
 
+If GitHub cancels a build because no Apple silicon runner is available, include `[intel-mac]` alongside `[testflight]` on the next qualifying push to use the Intel macOS 26 pool for that build. The iPhone target stays the same.
+
 Check the **Build, sign and upload to TestFlight** job and wait for Apple's processing in **App Store Connect → Rapid Freeze → TestFlight**. A green check on the gameplay job alone does not mean a build was uploaded. Verify touch controls, sound, safe areas, and frame rate on an iPhone. Inviting testers and releasing on the public App Store are separate steps.
 
 ## Source map
