@@ -25,7 +25,7 @@ Choose **Rapid Freeze → Build Windows player** to create `Builds/Windows/Rapid
 
 For a local export, add **iOS Build Support** to the editor in Unity Hub. Switch to **iOS** in Build Profiles, then choose **Rapid Freeze → Export iOS project**. Unity writes `Builds/iOS/Unity-iPhone.xcodeproj`. Windows can generate the project. Compiling and signing it requires Xcode on a Mac.
 
-The [iOS TestFlight workflow](../.github/workflows/ios-testflight.yml) runs on GitHub's hosted Macs. It checks the iPhone SDK and compares the C# simulation with the browser version. For a release, GameCI activates Unity and exports the scene, then Xcode archives the app, signs it using Apple's cloud-managed signing, and uploads it to App Store Connect. The build number includes the workflow run number and attempt. No Xcode project, archive, or signing key is published as a workflow artifact.
+The [iOS TestFlight workflow](../.github/workflows/ios-testflight.yml) checks the release configuration and compares the C# simulation with the browser version on Linux. For a release, a GitHub-hosted Mac checks the iPhone SDK. GameCI activates Unity and exports the scene, then Xcode archives the app, signs it using Apple's cloud-managed signing, and uploads it to App Store Connect. The build number includes the workflow run number and attempt. No Xcode project, archive, or signing key is published as a workflow artifact.
 
 ### One-time setup for the repository owner
 

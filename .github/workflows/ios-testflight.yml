@@ -13,15 +13,11 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ios-testflight
-  cancel-in-progress: false
-
 jobs:
   checks:
-    name: Check gameplay and iPhone build requirements
+    name: Check gameplay and release configuration
     if: github.ref == 'refs/heads/master'
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
       ready: ${{ steps.configuration.outputs.ready }}
@@ -29,10 +25,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Verify Xcode and the iPhone SDK
-        run: |
-          xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: '9.0.x'
@@ -66,6 +58,9 @@ jobs:
       (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[testflight]'))
     runs-on: macos-26
     timeout-minutes: 90
+    concurrency:
+      group: ios-testflight
+      cancel-in-progress: false
     env:
       TEAM_ID: HR8S36WN2M
       IOS: Unity/Builds/iOS
@@ -73,6 +68,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Verify Xcode and the iPhone SDK
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
       - name: Export the river scene with Unity
         uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
         env:
