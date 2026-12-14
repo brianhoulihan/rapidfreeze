@@ -83,6 +83,14 @@ jobs:
           targetPlatform: iOS
           buildMethod: RapidFreeze.Editor.RiverTools.BuildIOS
           versioning: None
+      - name: Verify the iOS launch callback survived stripping
+        run: |
+          cpp="$IOS/Il2CppOutputProject/Source/il2cppOutput"
+          if ! grep -Fq '&g_UnityEngine_ContentLoadModule_CodeGenModule' "$cpp/Il2CppCodeRegistration.cpp" ||
+             ! grep -Eq '^[[:space:]]*ContentLoadingSystem_ProcessResults_m' "$cpp/UnityEngine.ContentLoadModule_CodeGen.c"; then
+            echo "::error::Unity's native content loader is missing its first-frame callback. Check Assets/link.xml."
+            exit 1
+          fi
       - name: Archive the iPhone app
         run: |
           project="$IOS/Unity-iPhone.xcodeproj"

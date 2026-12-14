@@ -1,0 +1,7 @@
+<linker>
+  <!-- Unity 6.7 registers ContentLoad in the native iOS player even when no
+       game script references it. Keep its first-frame callback and lifecycle. -->
+  <assembly fullname="UnityEngine.ContentLoadModule">
+    <type fullname="Unity.Loading.ContentLoadingSystem" preserve="all" />
+  </assembly>
+</linker>
