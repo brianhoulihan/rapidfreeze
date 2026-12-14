@@ -2,3 +2,16 @@ node_modules/
 build/
 Rapid Freeze.html
 *.log
+
+# Unity editor caches and local players
+/Unity/[Ll]ibrary/
+/Unity/[Tt]emp/
+/Unity/[Oo]bj/
+/Unity/[Ll]ogs/
+/Unity/[Bb]uilds/
+/Unity/UserSettings/
+/Unity/.vs/
+/Unity/*.csproj
+/Unity/*.sln*
+/tests/UnityChecks/bin/
+/tests/UnityChecks/obj/

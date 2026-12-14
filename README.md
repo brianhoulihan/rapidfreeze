@@ -2,6 +2,8 @@
 
 Skate down a winding frozen river through snowy forests and fields. Keep as many of your 100 points as you can before time runs out.
 
+There are two independent versions. [Open the Unity project](Unity/README.md) for the C# game, or use the browser version below. GitHub Pages publishes only the browser version.
+
 ## Play
 
 [Play Rapid Freeze in your browser](https://brianhoulihan.github.io/rapidfreeze/). No installation is needed.
@@ -39,6 +41,7 @@ Pushing to `master` runs the [Pages workflow](.github/workflows/pages.yml). It r
 - `npm run test:browser` builds the game, tests the controls in headless Chrome, and saves screenshots under `build/`.
 - `node tests/preview.mjs --live` runs those browser checks against the published game after a deployment.
 - `npm run benchmark` runs a ten-second frame timing sample against the most recent build.
+- `node tests/UnityChecks/compare.mjs` runs the C# simulation against the browser game with identical seeds and steering inputs. It needs the .NET 9 SDK and includes a 3,600-second course.
 
 The browser checks look for Chrome or Edge on Windows and Chrome or Chromium on Linux. Set `CHROME_PATH` to select another Chromium executable.
 
