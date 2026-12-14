@@ -6,18 +6,32 @@ namespace RapidFreeze
     internal sealed class SkatingAudio
     {
         readonly AudioSource blades, fx;
-        readonly AudioClip start, finish, hole, branch, bank;
-        readonly System.Random noise = new System.Random(6081);
+        AudioClip start, finish, hole, branch, bank;
+        System.Random noise;
         const int Rate = 24000;
 
         public SkatingAudio(GameObject game)
         {
             blades = game.AddComponent<AudioSource>();
             fx = game.AddComponent<AudioSource>();
+            blades.playOnAwake = fx.playOnAwake = false;
             blades.loop = true;
-            blades.volume = 0;
+            CreateClips();
+            AudioSettings.OnAudioConfigurationChanged += OnAudioChanged;
+        }
+
+        void OnAudioChanged(bool deviceWasChanged)
+        {
+            // Unity discards runtime-generated samples and playback state on reset.
+            // Glide restarts the loop only if a run is active.
+            ReleaseClips();
+            CreateClips();
+        }
+
+        void CreateClips()
+        {
+            noise = new System.Random(6081);
             blades.clip = Sound("Blades",1,1);
-            blades.Play();
             start = Sound("Start",.55f,0,523,784);
             finish = Sound("Finish",1.14f,0,523,659,784,1047);
             hole = Sound("Splash",.85f,.7f,85);
@@ -47,21 +61,46 @@ namespace RapidFreeze
             return clip;
         }
 
-        public void Mute(bool muted) => blades.mute = fx.mute = muted;
+        public void Mute(bool muted)
+        {
+            blades.mute = fx.mute = muted;
+            if (!muted) fx.PlayOneShot(start);
+        }
+
         public void Begin() => fx.PlayOneShot(start);
         public void Finish() => fx.PlayOneShot(finish);
         public void Hit(Hazard kind) => fx.PlayOneShot(kind==Hazard.Hole ? hole : kind==Hazard.Branch ? branch : bank);
-        public void Glide(SkatingRun run) =>
-            blades.volume = run == null ? 0 : .046f+.137f*Pow(Sin((float)run.Distance*.91f),8)+Abs((float)run.Velocity)*.018f;
-
-        public void Dispose()
+        public void Glide(SkatingRun run)
         {
-            if (blades) Object.Destroy(blades.clip);
+            if (run == null)
+            {
+                blades.Stop();
+                return;
+            }
+            blades.volume = .046f+.137f*Pow(Sin((float)run.Distance*.91f),8)+Abs((float)run.Velocity)*.018f;
+            if (!blades.isPlaying) blades.Play();
+        }
+
+        void ReleaseClips()
+        {
+            if (blades)
+            {
+                blades.Stop();
+                Object.Destroy(blades.clip);
+                blades.clip = null;
+            }
+            if (fx) fx.Stop();
             Object.Destroy(start);
             Object.Destroy(finish);
             Object.Destroy(hole);
             Object.Destroy(branch);
             Object.Destroy(bank);
+        }
+
+        public void Dispose()
+        {
+            AudioSettings.OnAudioConfigurationChanged -= OnAudioChanged;
+            ReleaseClips();
         }
     }
 }

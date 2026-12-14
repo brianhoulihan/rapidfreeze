@@ -14,10 +14,13 @@ This folder is a standalone Unity 6.7 LTS project. It contains the C# game, scen
 - Start with **Start skating**, Space, or Enter. Steer with A and D, the arrow keys, or by holding the left or right side of the screen. You can also click and hold with the mouse.
 - Each run begins with 100 points. Ice holes cost 15, branches cost 10, and riverbanks cost 5. A short grace period protects you from repeated penalties. The timer keeps running at zero points.
 - Press Space or Escape, or tap **II**, to pause. Resume, restart, or go back to the menu. After time runs out, review the breakdown and try a new course.
+- The menu is quiet. Tap **Sound** to mute, then **Muted** to turn sound back on and hear a two-note chime. On iPhone, check Silent Mode, media volume, and whether sound is going to headphones.
 
 ## Verify and build
 
 Choose **Rapid Freeze → Check project** to check the scene asset, shader imports, fonts, and opening collision. For a quick play check, stay centered for three seconds. The skater should miss the first two obstacles, then hit the first center hole and drop to 85 points. Pause and resume, try both lighting presets, and set a short run to check the results and replay buttons.
+
+To check audio recovery, change the audio output during a run, for example by disconnecting headphones. Resume if paused. Listen for the blades and the next impact. Repeat while muted and verify that the game stays silent until you turn sound back on.
 
 Choose **Rapid Freeze → Build Windows player** to create `Builds/Windows/Rapid Freeze.exe`. Keep the entire output directory together. From a terminal with the project closed, the corresponding Unity editor arguments are `-batchmode -quit -projectPath "<absolute path to Unity folder>" -executeMethod RapidFreeze.Editor.RiverTools.BuildWindows`.
 
