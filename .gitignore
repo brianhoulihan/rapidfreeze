@@ -15,3 +15,9 @@ Rapid Freeze.html
 /Unity/*.sln*
 /tests/UnityChecks/bin/
 /tests/UnityChecks/obj/
+*.p8
+*.p12
+*.mobileprovision
+*.ulf
+*.ipa
+*.xcarchive/

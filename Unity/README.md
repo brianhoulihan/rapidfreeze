@@ -1,11 +1,11 @@
 # Rapid Freeze for Unity
 
-This folder is a standalone Unity 6.3 LTS project. It contains the C# game, scene, shaders, and fonts. The player generates the landscape, skater, and audio locally. No browser, JavaScript, npm install, or network connection is needed to play a built copy.
+This folder is a standalone Unity 6.7 LTS project. It contains the C# game, scene, shaders, and fonts. The player generates the landscape, skater, and audio locally. No browser, JavaScript, npm install, or network connection is needed to play a built copy.
 
 ## First launch
 
-1. Install [Unity 6000.3.28f1](https://unity.com/releases/editor/whats-new/6000.3.28f1) in Unity Hub and activate your Unity license.
-2. In Unity Hub, use **Add** and select the **Unity** folder containing `Assets`, `Packages`, and `ProjectSettings`. On Windows with the default editor location, you can also double-click **Open Rapid Freeze in Unity.cmd** in the parent folder. For a custom location, the launcher accepts the full path to Unity.exe in the `UNITY_EDITOR` environment variable.
+1. Install [Unity Hub](https://unity.com/download), sign in, and activate your Unity license. Install Unity 6000.7.0f1 to match the editor used by GitHub Actions.
+2. In Unity Hub, use **Add** and select the **Unity** folder containing `Assets`, `Packages`, and `ProjectSettings`. On Windows, you can also double-click **Open Rapid Freeze in Unity.cmd** in the parent folder. For a custom location, set the `UNITY_EDITOR` environment variable to the full path to Unity.exe.
 3. Open **Assets → River** or choose **Rapid Freeze → Open river**. Press **Play**. The scene hierarchy starts with a single Rapid Freeze object. The camera, skater, scenery, and menus appear when Play mode starts.
 
 ## Play
@@ -21,7 +21,31 @@ Choose **Rapid Freeze → Check project** to check the scene asset, shader impor
 
 Choose **Rapid Freeze → Build Windows player** to create `Builds/Windows/Rapid Freeze.exe`. Keep the entire output directory together. From a terminal with the project closed, the corresponding Unity editor arguments are `-batchmode -quit -projectPath "<absolute path to Unity folder>" -executeMethod RapidFreeze.Editor.RiverTools.BuildWindows`.
 
-For iPhone, use Unity's iOS Build Support module and switch to the iOS target in Build Profiles. Set your own bundle ID and signing team, then build the generated Xcode project on macOS. Verify touch controls, sound, safe areas, and frame rate on a physical device before distribution.
+## iPhone and TestFlight
+
+For a local export, add **iOS Build Support** to the editor in Unity Hub. Switch to **iOS** in Build Profiles, then choose **Rapid Freeze → Export iOS project**. Unity writes `Builds/iOS/Unity-iPhone.xcodeproj`. Windows can generate the project. Compiling and signing it requires Xcode on a Mac.
+
+The [iOS TestFlight workflow](../.github/workflows/ios-testflight.yml) runs on GitHub's hosted Macs. It checks the iPhone SDK and compares the C# simulation with the browser version. For a release, GameCI activates Unity and exports the scene, then Xcode archives the app, signs it using Apple's cloud-managed signing, and uploads it to App Store Connect. The build number includes the workflow run number and attempt. No Xcode project, archive, or signing key is published as a workflow artifact.
+
+### One-time setup for the repository owner
+
+Add each value under **Settings → Secrets and variables → Actions → New repository secret** in the Rapid Freeze repository. Secrets in another personal repository do not automatically carry over.
+
+| Secret name | Value |
+| --- | --- |
+| `UNITY_EMAIL` | Email of the Unity account used for the build |
+| `UNITY_PASSWORD` | Password for that account, used by GameCI to activate a Unity Personal seat |
+| `APP_STORE_CONNECT_KEY_ID` | Key ID for the App Store Connect team API key |
+| `APP_STORE_CONNECT_ISSUER_ID` | Issuer ID shown in App Store Connect under Users and Access → Integrations |
+| `APP_STORE_CONNECT_PRIVATE_KEY` | Full contents of the matching Apple `.p8` file, including both header lines and all line breaks |
+
+Use a Unity account eligible for Personal with a free activation available and an Apple team key authorized for signing and uploads. Enter credentials only in GitHub's encrypted secret fields. Keep them out of source files, issues, chat, and workflow inputs. Review code and workflow changes before running a release. Forks need their own Apple team and bundle ID.
+
+### Send a build
+
+Select **Actions → iOS TestFlight → Run workflow**, select **master**, then run it. A push to master that changes Unity source or this workflow also requests a release when the head commit message contains `[testflight]`. Other matching pushes run checks only. If either set of credentials is missing, the summary reports a skipped upload.
+
+Check the **Build, sign and upload to TestFlight** job and wait for Apple's processing in **App Store Connect → Rapid Freeze → TestFlight**. A green check on the gameplay job alone does not mean a build was uploaded. Verify touch controls, sound, safe areas, and frame rate on an iPhone. Inviting testers and releasing on the public App Store are separate steps.
 
 ## Source map
 

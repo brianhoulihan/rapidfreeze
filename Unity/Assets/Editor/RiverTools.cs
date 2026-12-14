@@ -1,5 +1,6 @@
 using System;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -56,19 +57,41 @@ namespace RapidFreeze.Editor
         [MenuItem("Rapid Freeze/Build Windows player")]
         public static void BuildWindows()
         {
+            Build(BuildTarget.StandaloneWindows64, "Builds/Windows/Rapid Freeze.exe");
+        }
+
+        [MenuItem("Rapid Freeze/Export iOS project")]
+        public static void BuildIOS()
+        {
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.iOS)
+                throw new InvalidOperationException("Switch to iOS in Build Profiles before exporting.");
+
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Editor/RapidFreeze.png");
+            if (!icon || icon.width != 1024 || icon.height != 1024)
+                throw new InvalidOperationException("A 1024 x 1024 app icon is required.");
+
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Application);
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.brianhoulihan.rapidfreeze");
+            PlayerSettings.iOS.appleEnableAutomaticSigning = true;
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
+            Build(BuildTarget.iOS, "Builds/iOS");
+        }
+
+        static void Build(BuildTarget target, string path)
+        {
             Check();
-            string path = "Builds/Windows/Rapid Freeze.exe";
-            System.IO.Directory.CreateDirectory("Builds/Windows");
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
                 locationPathName = path,
-                target = BuildTarget.StandaloneWindows64,
+                target = target,
                 options = BuildOptions.None
             });
             if (report.summary.result != BuildResult.Succeeded)
                 throw new InvalidOperationException("Player build failed. See the Console.");
-            Debug.Log("Built " + path);
+            // GameCI's macOS runner checks this success marker for custom builds.
+            Debug.Log("Build succeeded! Built " + path);
         }
     }
 }

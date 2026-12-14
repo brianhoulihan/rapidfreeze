@@ -33,7 +33,6 @@ namespace RapidFreeze
             cam.farClipPlane = 168;
             cam.clearFlags = CameraClearFlags.Skybox;
             cam.allowHDR = false;
-            cam.useOcclusionCulling = false;
             return cam;
         }
 
