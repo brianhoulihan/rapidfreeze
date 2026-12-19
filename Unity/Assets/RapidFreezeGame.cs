@@ -2,11 +2,11 @@ using UnityEngine;
 
 namespace RapidFreeze
 {
-    internal enum ScreenMode { Menu, Skating, Paused, Results, Help, Timer }
+    internal enum ScreenMode { Menu, Skating, Paused, Results, Help, Timer, Controls }
     internal enum Control
     {
         None, Start, Pause, Resume, Home, Help, Timer, Timed, Endless, Day, Dusk, Sound, Fullscreen,
-        Apply, Delete, Thirty, Sixty, Ninety, TwoMinutes, Digit, Jump
+        Apply, Delete, Thirty, Sixty, Ninety, TwoMinutes, Digit, Jump, Controls, Done, Drag, Tilt, Classic, Low, Medium, High, Haptics
     }
 
     [DisallowMultipleComponent]
@@ -22,7 +22,36 @@ namespace RapidFreeze
         int pendingSeconds;
         ScreenMode mode;
         SkatingRun run;
-        int steering;
+        float steering;
+        readonly MobileControls controls = new MobileControls();
+        ScreenMode controlsFrom;
+        ScreenOrientation orientation;
+        bool CanTilt => Application.isMobilePlatform && SystemInfo.supportsAccelerometer;
+
+#if UNITY_IOS && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        static extern void RapidFreezeImpact(int collision);
+#endif
+        void Feedback(bool hit)
+        {
+#if UNITY_IOS && !UNITY_EDITOR
+            if (controls.Haptics) RapidFreezeImpact(hit ? 1 : 0);
+#endif
+        }
+
+        void Jump()
+        {
+            if (run.Jump()) Feedback(false);
+        }
+
+        void ResetInput()
+        {
+            steering = 0;
+            jumpTouches.Clear();
+            orientation = Screen.orientation;
+            controls.Reset(controls.Mode == Scheme.Tilt ? Input.acceleration.x : 0);
+        }
+
         readonly System.Collections.Generic.HashSet<int> jumpTouches = new System.Collections.Generic.HashSet<int>();
 
         void Awake()
@@ -32,7 +61,12 @@ namespace RapidFreeze
             seconds = Mathf.Clamp(seconds,1,SkatingRun.MaxSeconds);
             sound = new SkatingAudio(gameObject);
             view = new WinterView(transform);
-            hud = new Hud();
+            controls.Mode = Application.isMobilePlatform
+                ? (Scheme)Mathf.Clamp(PlayerPrefs.GetInt("controls.mode",0),0,2) : Scheme.Classic;
+            if (!CanTilt && controls.Mode == Scheme.Tilt) controls.Mode = Scheme.Drag;
+            controls.Sensitivity = Mathf.Clamp(PlayerPrefs.GetInt("controls.sensitivity",1),0,2);
+            controls.Haptics = PlayerPrefs.GetInt("controls.haptics",1) != 0;
+            hud = new Hud(controls, CanTilt);
             ResetRun(true);
         }
 
@@ -41,7 +75,7 @@ namespace RapidFreeze
             uint seed = preview ? 12u : ((uint)seeds.Next()<<1) | (uint)seeds.Next(2);
             run = new SkatingRun(seconds,seed,endless);
             mode = preview ? ScreenMode.Menu : ScreenMode.Skating;
-            steering = 0;
+            ResetInput();
             sound.Glide(null);
             if (!preview) sound.Begin();
             view.Draw(run,0,dusk,true);
@@ -51,7 +85,7 @@ namespace RapidFreeze
         {
             if (mode != ScreenMode.Skating) return;
             mode = ScreenMode.Paused;
-            steering = 0;
+            ResetInput();
             sound.Glide(null);
         }
 
@@ -64,7 +98,25 @@ namespace RapidFreeze
             {
                 case Control.Start: ResetRun(false); break;
                 case Control.Pause: Pause(); break;
-                case Control.Resume: mode = ScreenMode.Skating; break;
+                case Control.Resume: ResetInput(); mode = ScreenMode.Skating; break;
+                case Control.Controls:
+                    controlsFrom = mode;
+                    mode = ScreenMode.Controls;
+                    break;
+                case Control.Done:
+                    PlayerPrefs.SetInt("controls.mode",(int)controls.Mode);
+                    PlayerPrefs.SetInt("controls.sensitivity",controls.Sensitivity);
+                    PlayerPrefs.SetInt("controls.haptics",controls.Haptics ? 1 : 0);
+                    PlayerPrefs.Save();
+                    mode = controlsFrom;
+                    break;
+                case Control.Drag: controls.Mode = Scheme.Drag; break;
+                case Control.Tilt: if (CanTilt) controls.Mode = Scheme.Tilt; break;
+                case Control.Classic: controls.Mode = Scheme.Classic; break;
+                case Control.Low:
+                case Control.Medium:
+                case Control.High: controls.Sensitivity = (int)key - (int)Control.Low; break;
+                case Control.Haptics: controls.Haptics = !controls.Haptics; break;
                 case Control.Home: ResetRun(true); break;
                 case Control.Timed:
                 case Control.Endless:
@@ -115,7 +167,7 @@ namespace RapidFreeze
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 Command(mode == ScreenMode.Skating ? Control.Pause :
-                    mode == ScreenMode.Paused ? Control.Resume : Control.Home);
+                    mode == ScreenMode.Paused ? Control.Resume : mode == ScreenMode.Controls ? Control.Done : Control.Home);
                 return;
             }
             if (mode == ScreenMode.Timer)
@@ -130,6 +182,7 @@ namespace RapidFreeze
                 && !Input.GetKeyDown(KeyCode.KeypadEnter)) return;
             switch (mode)
             {
+                case ScreenMode.Controls: Command(Control.Done); break;
                 case ScreenMode.Timer: Command(Control.Apply); break;
                 case ScreenMode.Help: Command(Control.Home); break;
                 case ScreenMode.Paused: Command(Control.Resume); break;
@@ -141,11 +194,14 @@ namespace RapidFreeze
         void InputFrame()
         {
             Keys();
+            if (Application.isMobilePlatform && orientation != Screen.orientation) ResetInput();
             if (mode == ScreenMode.Skating && (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow)))
-                run.Jump();
+                Jump();
             bool left = Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow);
             bool right = Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow);
             int count = Input.touchCount;
+            float span = Mathf.Max(1,Mathf.Min(Screen.width,Screen.height));
+            if (count == 0 && controls.Dragging) controls.Reset(0);
             for (int i=0;i<Mathf.Max(1,count);i++)
             {
                 Vector2 pos;
@@ -158,6 +214,7 @@ namespace RapidFreeze
                     if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
                     {
                         jumpTouches.Remove(finger);
+                        controls.End(finger);
                         continue;
                     }
                     pos = touch.position;
@@ -165,7 +222,7 @@ namespace RapidFreeze
                 }
                 else
                 {
-                    if (!Input.GetMouseButton(0)) break;
+                    if (Application.isMobilePlatform || !Input.GetMouseButton(0)) break;
                     pos = Input.mousePosition;
                     down = Input.GetMouseButtonDown(0);
                 }
@@ -176,16 +233,25 @@ namespace RapidFreeze
                     if (key == Control.Jump)
                     {
                         jumpTouches.Add(finger);
-                        run.Jump();
+                        Jump();
                         continue;
                     }
                     if (key != Control.None) { Command(key,hud.Digit); return; }
                 }
-                if (jumpTouches.Contains(finger) || mode != ScreenMode.Skating || pos.y >= Screen.safeArea.yMax - hud.HeaderHeight) continue;
+                if (jumpTouches.Contains(finger) || mode != ScreenMode.Skating) continue;
+                if (pos.y >= Screen.safeArea.yMax - hud.HeaderHeight && (down || controls.Mode == Scheme.Classic)) continue;
+                if (controls.Mode != Scheme.Classic && count > 0)
+                {
+                    if (controls.Touch(finger,down,pos.x >= Screen.width*.5f,pos.x/span)) Jump();
+                    continue;
+                }
                 if (pos.x < Screen.width*.5f) left = true;
                 else right = true;
             }
             steering = (right ? 1 : 0) - (left ? 1 : 0);
+            if (!left && !right && mode == ScreenMode.Skating)
+                steering = controls.Mode == Scheme.Tilt
+                    ? controls.Tilt(Input.acceleration.x,Time.unscaledDeltaTime) : controls.DragValue;
         }
 
         void Update()
@@ -198,7 +264,7 @@ namespace RapidFreeze
             {
                 int hits = run.Impacts;
                 run.Advance(dt,steering);
-                if (hits != run.Impacts) sound.Hit(run.LastHit);
+                if (hits != run.Impacts) { sound.Hit(run.LastHit); Feedback(true); }
                 sound.Glide(run);
                 view.Draw(run,dt,dusk,false);
                 if (run.Finished)
@@ -210,7 +276,8 @@ namespace RapidFreeze
             }
             else
             {
-                bool preview = mode == ScreenMode.Menu || mode == ScreenMode.Help || mode == ScreenMode.Timer;
+                bool preview = mode == ScreenMode.Menu || mode == ScreenMode.Help || mode == ScreenMode.Timer ||
+                    (mode == ScreenMode.Controls && controlsFrom == ScreenMode.Menu);
                 view.Draw(run,mode == ScreenMode.Menu ? dt : 0,dusk,preview);
             }
         }

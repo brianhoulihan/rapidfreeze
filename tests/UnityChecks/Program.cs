@@ -12,6 +12,43 @@ void Near(double value, double expected, string field)
     Check(Math.Abs(value - expected) < .000001, $"{field} {value} vs {expected}");
 }
 
+var pad = new MobileControls();
+Check(pad.Mode == Scheme.Drag, "default drag");
+Check(!pad.Touch(3,true,false,.48f), "anchor");
+Near(pad.DragValue,0,"centered");
+pad.Touch(3,false,true,.55f);
+float gentle = pad.DragValue;
+Check(gentle > 0 && gentle < 1, "proportional movement across midpoint");
+Check(pad.Touch(5,true,true,.92f), "second thumb jumps");
+Check(!pad.Touch(5,false,false,.24f), "held jump never repeats");
+pad.End(5);
+Near(pad.DragValue,gentle,"independent thumbs");
+pad.Touch(3,false,false,.2f);
+Near(pad.DragValue,-1,"left clamp");
+pad.End(3);
+Near(pad.DragValue,0,"release");
+pad.Sensitivity = 2;
+pad.Touch(6,true,false,.2f);
+pad.Touch(6,false,false,.27f);
+Check(pad.DragValue > gentle,"drag sensitivity");
+pad.Reset(.12f);
+Check(!pad.Dragging && pad.DragValue == 0, "pause clears steering");
+pad.Mode = Scheme.Tilt;
+Near(pad.Tilt(.13f,1),0,"tilt dead zone");
+Check(pad.Touch(0,true,false,.1f) && pad.Touch(1,true,true,.9f),"tilt jump on either side");
+Near(pad.Tilt(-.2f,1),-1,"tilt left");
+Near(pad.Tilt(.5f,1),1,"tilt right");
+pad.Reset(.18f);
+Near(pad.Tilt(.18f,1),0,"recenter");
+var analog = new SkatingRun();
+var digital = new SkatingRun();
+analog.Advance(.3,.5);
+digital.Advance(.3,1);
+Near(analog.Offset,digital.Offset*.5,"half steering");
+Check(analog.Jump(),"jump while turning");
+analog.Advance(.3,-.5);
+Check(analog.Height > 0 && analog.Velocity < 0,"turn in midair");
+
 using var doc = JsonDocument.Parse(Console.OpenStandardInput());
 foreach (var scenario in doc.RootElement.EnumerateArray())
 {

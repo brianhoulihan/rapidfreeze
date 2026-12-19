@@ -201,7 +201,7 @@ namespace RapidFreeze
             Impacts++;
         }
 
-        public void Advance(double seconds, int direction)
+        public void Advance(double seconds, double direction)
         {
             // Limit to 10 ms steps so even a slow frame catches thin branches.
             double until = Endless ? Elapsed + seconds : Math.Min(Duration, Elapsed + seconds);
@@ -214,7 +214,7 @@ namespace RapidFreeze
                 Elapsed = Math.Min(until, Elapsed + dt);
                 bool recovering = InWater && ImpactAge < .72;
                 Distance += dt * (Endless ? speed : Speed) * (recovering ? .32 : 1);
-                int input = bankSide == 0 ? direction : -bankSide;
+                double input = bankSide == 0 ? direction : -bankSide;
                 double response = Height > 0 && bankSide == 0 ? 3.5 : 9.5;
                 Velocity += (input * 7.6 - Velocity) * (1 - Math.Exp(-response * dt));
                 Offset += Velocity * dt;

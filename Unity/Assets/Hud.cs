@@ -19,6 +19,18 @@ namespace RapidFreeze
             richText = false, wordWrap = false
         };
 
+        readonly MobileControls controls;
+        readonly bool canTilt;
+        public Hud(MobileControls controls, bool canTilt)
+        {
+            this.controls = controls;
+            this.canTilt = canTilt;
+        }
+
+        string Hint => controls.Mode == Scheme.Drag ? "Drag on left  /  Tap right to jump" :
+                       controls.Mode == Scheme.Tilt ? "Tilt to steer  /  Tap to jump" :
+                       Input.touchSupported ? "Hold either side  /  Tap Jump" : "A / D to steer  /  W or Up to jump";
+
         float scale, x0, y0, w, h, cx, cy;
         bool paint, portrait;
         Vector2 point;
@@ -156,15 +168,33 @@ namespace RapidFreeze
             Button(Control.Timed,"Timed",x-53,y,102,42,!endless);
             Button(Control.Endless,"Endless",x+53,y,102,42,endless);
             Button(Control.Start,"Start skating",cx,h-80,226,55,false,true,27);
-            string help = Input.touchSupported ? "Hold to steer  /  Tap Jump to leap" : "A / D to steer  /  W or Up to jump";
+            if (Application.isMobilePlatform)
+                Button(Control.Controls,"Controls",portrait ? cx : 105,portrait ? 252 : h-103,172,44);
+            string help = Hint;
             if (endless) help = "Faster every 10s  /  Ends at 0 points";
             Fill(cx,h-27,287,31,Ink,16,152);
             Label(help,cx,h-27,15,White,false);
         }
 
-        void Steering(SkatingRun run,int steer)
+        void Steering(SkatingRun run,float steer)
         {
-            Button(Control.Jump,"Jump",cx,h-63,128,60,false,run.Height==0,25);
+            if (controls.Mode == Scheme.Classic)
+                Button(Control.Jump,"Jump",cx,h-63,128,60,false,run.Height==0,25);
+            else
+            {
+                bool drag = controls.Mode == Scheme.Drag;
+                float x = drag ? Min(102,w*.25f) : cx;
+                Fill(x,h-62,154,57,Ink,27,170);
+                Label(drag ? "Drag to steer" : "Tilt to steer",x,h-72,16);
+                Fill(x,h-48,110,4,Frost,2,164);
+                Fill(x+steer*53,h-48,15,15,Orange,8);
+                if (drag) Button(Control.Jump,"Jump",w-x,h-62,130,58,false,run.Height==0,24);
+                else if (run.Elapsed < 5)
+                {
+                    Fill(cx,h-117,208,36,Ink,18,180);
+                    Label("Tap anywhere to jump",cx,h-117,17);
+                }
+            }
             bool warned = false;
             for (int i=run.First;i<run.Course.Count;i++)
             {
@@ -187,6 +217,7 @@ namespace RapidFreeze
                 Fill(cx,y,188,41,0x862d47,20,231);
                 Label(Names[(int)run.LastHit]+(run.LastLoss>0 ? "  -"+run.LastLoss : ""),cx,y,21);
             }
+            if (controls.Mode != Scheme.Classic) return;
             for (int s=-1;s<=1;s+=2)
             {
                 float x = s<0 ? 56 : w-56;
@@ -229,26 +260,51 @@ namespace RapidFreeze
             Button(pending>0 ? Control.Apply : Control.None,"Set time",cx,cy+164,275,50,false,true,23);
         }
 
+        void ControlsPanel()
+        {
+            Label("Controls",cx,cy-218,32,Ink);
+            bool drag = controls.Mode == Scheme.Drag, tilt = controls.Mode == Scheme.Tilt;
+            Button(Control.Drag,"Drag & Tap",cx,cy-166,284,43,drag);
+            Button(canTilt ? Control.Tilt : Control.None,canTilt ? "Tilt & Tap" : "Tilt unavailable",cx,cy-115,284,43,tilt);
+            Button(Control.Classic,"Classic",cx,cy-64,284,43,controls.Mode == Scheme.Classic);
+            Label(drag ? "Slide your left thumb to steer." : tilt ? "Hold level at start or resume." :
+                "Hold either side to steer.",cx,cy-18,16,Ink,false);
+            Label(drag ? "Tap the right half to jump." : tilt ? "Tilt to steer. Tap to jump." :
+                "Tap Jump in the middle.",cx,cy+4,16,Ink,false);
+            if (drag || tilt)
+            {
+                Label("Steering sensitivity",cx,cy+44,18,Ink);
+                Button(Control.Low,"Low",cx-98,cy+81,90,42,controls.Sensitivity==0);
+                Button(Control.Medium,"Medium",cx,cy+81,98,42,controls.Sensitivity==1,false,17);
+                Button(Control.High,"High",cx+98,cy+81,90,42,controls.Sensitivity==2);
+            }
+            if (Application.platform == RuntimePlatform.IPhonePlayer)
+                Button(Control.Haptics,controls.Haptics ? "Haptics on" : "Haptics off",cx,cy+137,196,42,controls.Haptics);
+            Button(Control.Done,"Done",cx,cy+201,268,48,false,true,23);
+        }
+
         void Panel(ScreenMode mode,SkatingRun run,int pending)
         {
             if (paint) GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture,
                 ScaleMode.StretchToFill,true,0,Tint(0x0a1636,1,148),0,0);
-            float height = mode == ScreenMode.Paused ? 304 : mode == ScreenMode.Timer ? 434 : 506;
+            float height = mode == ScreenMode.Paused ? (Application.isMobilePlatform ? 374 : 304) : mode == ScreenMode.Timer ? 434 : 506;
             Fill(cx,cy+7,351,height+4,Ink,33,222);
             Fill(cx,cy,350,height,0xf4fbff,32);
             if (mode == ScreenMode.Timer) Timer(pending);
+            if (mode == ScreenMode.Controls) ControlsPanel();
             if (mode == ScreenMode.Paused)
             {
-                Label("Paused",cx,cy-99,36,Ink);
-                Button(Control.Resume,"Resume",cx,cy-26,268,51,false,true,24);
-                Button(Control.Start,Application.isMobilePlatform ? "Restart run" : "Restart run  (R)",cx,cy+37,268);
-                Button(Control.Home,"Main menu",cx,cy+94,268);
+                Label("Paused",cx,cy-(Application.isMobilePlatform ? 140 : 99),36,Ink);
+                if (Application.isMobilePlatform) Button(Control.Controls,"Controls",cx,cy+149,268);
+                Button(Control.Resume,"Resume",cx,cy-(Application.isMobilePlatform ? 68 : 26),268,51,false,true,24);
+                Button(Control.Start,Application.isMobilePlatform ? "Restart run" : "Restart run  (R)",cx,cy+(Application.isMobilePlatform ? 7 : 37),268);
+                Button(Control.Home,"Main menu",cx,cy+(Application.isMobilePlatform ? 78 : 94),268);
             }
             if (mode == ScreenMode.Help)
             {
                 Label("How to play",cx,cy-218,32,Ink);
                 Label(run.Endless ? "Last until zero. Faster every 10s." : "Keep your points until time runs out.",cx,cy-179,16,Ink,false);
-                Label(Input.touchSupported ? "Hold either side to steer. Tap Jump." : "A / D to steer. W or Up to jump.",cx,cy-150,16,Ink,false);
+                Label(Hint,cx,cy-150,16,Ink,false);
                 Label("Jump cracks and logs. Avoid rocks",cx,cy-124,16,Ink,false);
                 Label("and open water. Jump or steer",cx,cy-103,16,Ink,false);
                 Label("around branches and small holes.",cx,cy-82,16,Ink,false);
@@ -274,7 +330,7 @@ namespace RapidFreeze
             }
         }
 
-        public Control Layout(ScreenMode mode,SkatingRun run,bool dusk,bool muted,int pending,int steer,Vector2? tap)
+        public Control Layout(ScreenMode mode,SkatingRun run,bool dusk,bool muted,int pending,float steer,Vector2? tap)
         {
             Rect safe = Screen.safeArea;
             if (safe.width < 1 || safe.height < 1) safe = new Rect(0,0,Screen.width,Screen.height);

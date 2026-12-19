@@ -13,8 +13,12 @@ This folder is a standalone Unity 6.7 LTS project. It contains the C# game, scen
 - Choose **Dusk** (default) or **Day** with either game mode.
 - **Timed** is selected by default. Tap the clock to set a run from 1 to 3,600 seconds. The default is 60. Skating continues until the timer expires even if your points reach zero.
 - **Endless** runs until you reach zero points. The clock counts up and speed increases every 10 seconds by 10% of the starting speed. The results show time survived and distance skated. Switching back to Timed restores your timer setting.
-- Start with **Start skating**, Space, or Enter. Steer with A and D, the arrow keys, or by holding the left or right side of the screen. You can also click and hold with the mouse.
-- Tap **Jump** between the steering buttons or press **W** or **Up**. Aim to take off about half a second before reaching an obstacle. You can still steer in the air, with less control. Land before jumping again.
+- Start with **Start skating**, Space, or Enter. On desktop, steer with A/D, the arrow keys or the mouse. Jump with **W**, **Up** or the center button.
+- On mobile, choose **Controls** from the main menu or pause screen. **Done** saves your choice, steering sensitivity and iPhone haptics preference.
+  - **Drag & Tap** (default) — touch the left half, then slide your thumb horizontally. Move farther to turn harder. Release to coast and tap the right half to jump while steering.
+  - **Tilt & Tap** — hold your phone comfortably when starting or resuming to set the neutral angle. Tilt left or right to steer. Tap anywhere below the header to jump. Requires an accelerometer.
+  - **Classic** — hold either side to steer and tap **Jump** in the middle.
+- Aim to take off about half a second before reaching an obstacle. You can still steer in the air, with less control. Land before jumping again.
 - Each run begins with 100 points. Jump over or steer around small holes (15 points) and branches (10). Riverbanks cost 5. A short grace period protects you from repeated penalties.
 - Around 20 seconds in, jump across cracks (10) and fallen logs (15) that span the river. Around 40 seconds in, steer around open water (20) and snow-covered rocks (10). After about a minute, watch for branches alongside those hazards. These sections depend on distance, so falling in can delay them.
 - Every start and replay gives you five seconds of clear ice. Press Space or Escape, or tap the two-bar pause icon, to pause. Press **R** when paused or on the results screen to restart in the same mode. Space and Enter also replay a finished run.

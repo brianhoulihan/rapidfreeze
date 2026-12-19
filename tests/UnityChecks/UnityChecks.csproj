@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Unity/Assets/SkatingRun.cs" />
+    <Compile Include="../../Unity/Assets/MobileControls.cs" />
   </ItemGroup>
 </Project>
