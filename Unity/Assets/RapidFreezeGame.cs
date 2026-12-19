@@ -5,8 +5,8 @@ namespace RapidFreeze
     internal enum ScreenMode { Menu, Skating, Paused, Results, Help, Timer }
     internal enum Control
     {
-        None, Start, Pause, Resume, Home, Help, Timer, Day, Dusk, Sound, Fullscreen,
-        Apply, Delete, Thirty, Sixty, Ninety, TwoMinutes, Digit
+        None, Start, Pause, Resume, Home, Help, Timer, Timed, Endless, Day, Dusk, Sound, Fullscreen,
+        Apply, Delete, Thirty, Sixty, Ninety, TwoMinutes, Digit, Jump
     }
 
     [DisallowMultipleComponent]
@@ -18,11 +18,12 @@ namespace RapidFreeze
         SkatingAudio sound;
         WinterView view;
         Hud hud;
-        bool muted, replaceDigits;
+        bool endless, muted, replaceDigits;
         int pendingSeconds;
         ScreenMode mode;
         SkatingRun run;
         int steering;
+        readonly System.Collections.Generic.HashSet<int> jumpTouches = new System.Collections.Generic.HashSet<int>();
 
         void Awake()
         {
@@ -38,7 +39,7 @@ namespace RapidFreeze
         void ResetRun(bool preview)
         {
             uint seed = preview ? 12u : ((uint)seeds.Next()<<1) | (uint)seeds.Next(2);
-            run = new SkatingRun(seconds,seed);
+            run = new SkatingRun(seconds,seed,endless);
             mode = preview ? ScreenMode.Menu : ScreenMode.Skating;
             steering = 0;
             sound.Glide(null);
@@ -65,6 +66,11 @@ namespace RapidFreeze
                 case Control.Pause: Pause(); break;
                 case Control.Resume: mode = ScreenMode.Skating; break;
                 case Control.Home: ResetRun(true); break;
+                case Control.Timed:
+                case Control.Endless:
+                    endless = key == Control.Endless;
+                    ResetRun(true);
+                    break;
                 case Control.Day:
                 case Control.Dusk: dusk = key == Control.Dusk; break;
                 case Control.Help: mode = ScreenMode.Help; break;
@@ -101,6 +107,11 @@ namespace RapidFreeze
 
         void Keys()
         {
+            if ((mode == ScreenMode.Results || mode == ScreenMode.Paused) && Input.GetKeyDown(KeyCode.R))
+            {
+                Command(Control.Start);
+                return;
+            }
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 Command(mode == ScreenMode.Skating ? Control.Pause :
@@ -130,17 +141,25 @@ namespace RapidFreeze
         void InputFrame()
         {
             Keys();
+            if (mode == ScreenMode.Skating && (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow)))
+                run.Jump();
             bool left = Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow);
             bool right = Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow);
             int count = Input.touchCount;
             for (int i=0;i<Mathf.Max(1,count);i++)
             {
                 Vector2 pos;
+                int finger = -1;
                 bool down;
                 if (count > 0)
                 {
                     var touch = Input.GetTouch(i);
-                    if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled) continue;
+                    finger = touch.fingerId;
+                    if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
+                    {
+                        jumpTouches.Remove(finger);
+                        continue;
+                    }
                     pos = touch.position;
                     down = touch.phase == TouchPhase.Began;
                 }
@@ -152,10 +171,17 @@ namespace RapidFreeze
                 }
                 if (down)
                 {
+                    jumpTouches.Remove(finger);
                     var key = hud.Layout(mode,run,dusk,muted,pendingSeconds,steering,pos);
+                    if (key == Control.Jump)
+                    {
+                        jumpTouches.Add(finger);
+                        run.Jump();
+                        continue;
+                    }
                     if (key != Control.None) { Command(key,hud.Digit); return; }
                 }
-                if (mode != ScreenMode.Skating || pos.y >= Screen.safeArea.yMax - hud.HeaderHeight) continue;
+                if (jumpTouches.Contains(finger) || mode != ScreenMode.Skating || pos.y >= Screen.safeArea.yMax - hud.HeaderHeight) continue;
                 if (pos.x < Screen.width*.5f) left = true;
                 else right = true;
             }
@@ -175,7 +201,7 @@ namespace RapidFreeze
                 if (hits != run.Impacts) sound.Hit(run.LastHit);
                 sound.Glide(run);
                 view.Draw(run,dt,dusk,false);
-                if (run.Remaining <= 0)
+                if (run.Finished)
                 {
                     mode = ScreenMode.Results;
                     sound.Glide(null);

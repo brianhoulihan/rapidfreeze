@@ -14,8 +14,7 @@ namespace RapidFreeze
         readonly int[] ids = new int[8];
         readonly Mesh obstacles;
         System.Random rng;
-        SkatingRun current;
-        int lastFirst = -1;
+        Obstacle firstVisible;
         float Range(float a, float b) => a + (float)rng.NextDouble()*(b-a);
         static readonly float[] Rows = { -.15f, .08f, .34f, .72f, 1.3f, 2.3f, 4, 7, 11, 16, 23, 31, 46, 69 };
         readonly Vector3[,] bank = new Vector3[Length*2+3,Rows.Length];
@@ -46,9 +45,10 @@ namespace RapidFreeze
                 ids[i] = n;
                 Build(i,n);
             }
-            if (current == run && lastFirst == run.First) return;
-            current = run;
-            lastFirst = run.First;
+            // Endless runs recycle list indices as old obstacles leave the scene.
+            var upcoming = run.First < run.Course.Count ? run.Course[run.First] : null;
+            if (upcoming == firstVisible) return;
+            firstVisible = upcoming;
             // At least 130 m ahead, even after a long gap before the next obstacle.
             for (int i = run.First; i < run.Course.Count; i++)
             {
@@ -56,8 +56,20 @@ namespace RapidFreeze
                 if (o.Distance > run.Distance + 155) break;
                 rng = new System.Random(o.Seed);
                 var p = new Vector3((float)(River.Center(o.Distance)+o.Offset), .022f, (float)o.Distance);
-                if (o.Kind == Hazard.Hole) Hole(p);
-                else Branch(p);
+                switch (o.Kind)
+                {
+                    case Hazard.Hole: Hole(p); break;
+                    case Hazard.Water: Hole(p,1.62f,1.5f); break;
+                    case Hazard.Branch: Branch(p); break;
+                    case Hazard.Rock:
+                        land.Oval(p+Vector3.up*.49f,new Vector3(1,.96f,.91f),0x484859,8,5);
+                        land.Oval(p+new Vector3(.08f,1.16f,0),new Vector3(.81f,.36f,.75f),Snow,9,5);
+                        land.Oval(p+new Vector3(-.6f,.16f,-.44f),new Vector3(.47f,.46f,.48f),0x635e69,7,4);
+                        land.Oval(p+new Vector3(-.6f,.54f,-.44f),new Vector3(.39f,.14f,.39f),Snow);
+                        break;
+                    case Hazard.Log:
+                    case Hazard.Crack: Crossing(p,(float)River.HalfWidth(o.Distance),o.Kind==Hazard.Log); break;
+                }
             }
             land.Flush(obstacles);
         }
@@ -269,9 +281,43 @@ namespace RapidFreeze
             Box(0,.86f,-3.27f,8,.065f,.14f,Snow);
         }
 
-        void Hole(Vector3 p)
+        void Crossing(Vector3 p,float width,bool log)
         {
-            Vector3 Point(float t) => p + new Vector3(1.23f*Cos(t),0,Sin(t))*Range(.88f,1.09f);
+            if (log)
+            {
+                var a = p + new Vector3(-width,.21f,-.1f);
+                var b = p + new Vector3(width,.19f,.1f);
+                land.Pole(a,b,.25f,.21f,0x5c301b,12);
+                land.Pole(a+Vector3.up*.18f,b+Vector3.up*.16f,.12f,.1f,Snow,9);
+                for (int i=0;i<12;i++)
+                {
+                    var q=Vector3.Lerp(a,b,Range(.06f,.94f));
+                    land.Pole(q,q+new Vector3(.18f,.12f,-.33f),.08f,.045f,0x77401f);
+                    land.Pole(q+Vector3.up*.23f,q+new Vector3(.48f,.21f,0),.09f,.05f,Snow);
+                }
+                return;
+            }
+            var prev = p-Vector3.right*width;
+            for (int i=1;i<=24;i++)
+            {
+                var next = p+new Vector3(width*(i/12f-1),0,Range(-.19f,.19f));
+                var rim = Vector3.forward*.18f;
+                land.Quad(prev-rim,prev+rim,next+rim,next-rim,Tint(0x071932),Vector3.up);
+                for (int side=-1;side<=1;side+=2)
+                {
+                    var a=prev+side*rim;
+                    var b=next+side*rim;
+                    var lip=side*rim*.46f+Vector3.up*.035f;
+                    land.Quad(a,b,b+lip,a+lip,Tint(0x9cddec),Vector3.up);
+                    land.Tri(a,b,a+lip*Range(2,4),Tint(0xe3fbff));
+                }
+                prev=next;
+            }
+        }
+
+        void Hole(Vector3 p,float rx=1,float rz=1)
+        {
+            Vector3 Point(float t) => p + new Vector3(1.23f*rx*Cos(t),0,rz*Sin(t))*Range(.88f,1.09f);
             var first = Point(0);
             var a = first;
             for (int i = 1; i <= 23; i++)

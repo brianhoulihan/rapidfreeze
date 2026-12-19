@@ -109,28 +109,37 @@ namespace RapidFreeze
             joint.localScale = new Vector3(1,(b-a).magnitude,1);
         }
 
+        bool airborne;
+
         public void Pose(SkatingRun run, float time, float dt, bool preview)
         {
             float s = (float)run.Distance, phase = 1.12f+(preview ? .075f*Sin(time*2) : s*.91f);
             float wave = Sin(phase), steer = (float)run.Velocity/7.6f;
             float fall = Sin(PI*Clamp01((float)run.ImpactAge/.86f));
-            float dip = run.LastHit == Hazard.Hole ? fall : 0;
+            float dip = run.InWater ? fall : 0;
+            float jump = (float)run.Height, age = (float)run.JumpAge;
+            float land = age - (float)(SkatingRun.Windup + SkatingRun.Flight);
+            float bendLegs = Clamp01(1-Abs(age-.07f)/.09f) + Clamp01(1-Abs(land-.06f)/.14f);
+            float tuck = Clamp01(jump*1.35f);
+            wave *= 1-tuck;
             float wobble = fall * run.ImpactSide, lean = steer*.34f-wave*.12f;
-            root.position = new Vector3((float)(River.Center(s)+run.Offset),-dip*.92f,s);
+            root.position = new Vector3((float)(River.Center(s)+run.Offset),jump-dip*.92f,s);
             root.rotation = Quaternion.Euler(0,Rad2Deg*(Atan((float)River.Heading(s))+.3f*steer),0);
             var hip = new Vector3(-wave*.106f+steer*.08f,.923f-.045f*wave*wave+.009f*Sin(time*3),0);
+            hip.y -= .19f*bendLegs + .08f*tuck;
             body.localPosition = hip;
-            body.localRotation = Quaternion.Euler(25+fall*32,11*wave,-lean*57+wobble*30);
+            body.localRotation = Quaternion.Euler(25+fall*32+17*bendLegs-12*tuck,11*wave,-lean*57+wobble*30);
             head.localRotation = Quaternion.Euler(-17,-10*wave+14*steer,lean*21);
             for (int i=0;i<2;i++)
             {
                 int side = 2*i-1;
-                arms[i].localRotation = Quaternion.Euler(wave*side*60+10,0,side*(52+fall*44)+wave*7-lean*57);
+                arms[i].localRotation = Quaternion.Euler(wave*side*60+10,0,side*(52+fall*44+40*tuck)+wave*7-lean*57);
                 forearms[i].localRotation = Quaternion.Euler(-38+20*wave*side,0,side*5);
-                float t = phase+PI*i, stroke = Max(0,Sin(t));
+                float t = phase+PI*i, stroke = Max(0,Sin(t))*(1-tuck);
                 float lift = .27f*stroke*Max(0,-Cos(t)*2)+.11f*stroke*stroke*stroke;
                 var foot = new Vector3(side*(.14f+stroke*.59f)-lean*.11f,
                     lift+Max(0,wobble*side)*.3f,.12f-stroke*.63f-side*wobble*.21f);
+                foot += new Vector3(0,.13f,side*.16f-.1f)*tuck;
                 boots[i].localPosition = foot;
                 boots[i].localRotation = Quaternion.Euler(lift*76,side*(5+stroke*26),-side*stroke*14);
                 // Solve a two-link knee in the forward plane from the planted blade.
@@ -164,6 +173,7 @@ namespace RapidFreeze
             if (current != run)
             {
                 current = run;
+                airborne = false;
                 step = particle = impacts = 0;
                 lastPrint = -1;
                 System.Array.Clear(spray,0,spray.Length);
@@ -172,22 +182,24 @@ namespace RapidFreeze
             p.y = .012f;
             geo.Disc(p,.63f,.44f,Tint(0x171f49,1,77));
             geo.Disc(p-Vector3.forward*.18f,.96f,.75f,Tint(0x322451,1,40));
-            bool splash = run.Impacts != impacts && run.LastHit == Hazard.Hole;
+            bool splash = run.Impacts != impacts && run.InWater;
+            bool landed = airborne && run.Height == 0 && !splash;
+            airborne = run.Height > 0;
             impacts = run.Impacts;
             float RandomSigned() => (float)rand.NextDouble()*2-1;
-            bool advance = run.Distance > lastPrint+.063f;
+            bool advance = landed || run.Distance > lastPrint+.063f;
             for (int i=0;i<2;i++)
             {
                 if (advance)
                 {
                     var f = boots[i].position;
                     prints[i,step%96] = f;
-                    int count = splash ? 60 : !preview && f.y < .06f ? 2 : 0;
+                    int count = splash ? 60 : landed ? 18 : !preview && !airborne && f.y < .06f ? 2 : 0;
                     for (int j=0;j<count;j++)
                     {
                         int k = particle++ % spray.Length;
                         spray[k] = new Vector3(f.x,.045f,f.z);
-                        impulse[k] = new Vector3(RandomSigned(),1+RandomSigned(),-1+RandomSigned())*(splash ? 1.94f : .53f);
+                        impulse[k] = new Vector3(RandomSigned(),1+RandomSigned(),-1+RandomSigned())*(splash ? 1.94f : landed ? 1.12f : .53f);
                     }
                 }
                 int latest = advance ? step : step-1;

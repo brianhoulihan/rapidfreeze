@@ -48,10 +48,20 @@ namespace RapidFreeze.Editor
                     throw new InvalidOperationException("Missing font " + name);
 
             var run = new SkatingRun();
-            run.Advance(2.7,0);
+            run.Advance(5,0);
+            if (run.Course[0].Distance <= run.Distance + 1.5 || run.Points != 100)
+                throw new InvalidOperationException("The opening five seconds should be clear.");
+            run.Advance(2.6,0);
             if (run.Points != 85 || run.LastHit != Hazard.Hole)
                 throw new InvalidOperationException("The first hole should cost 15 points.");
-            Debug.Log("River scene, shaders, fonts and opening collision checked.");
+            var endless = new SkatingRun(1, 12, endless: true);
+            endless.Advance(10,0);
+            if (endless.Finished || endless.SpeedStep != 1 || Math.Abs(endless.Speed - 9.24) > .000001)
+                throw new InvalidOperationException("Endless should speed up at 10 seconds regardless of the timer.");
+            endless.Advance(120,1);
+            if (!endless.Finished || endless.Points != 0)
+                throw new InvalidOperationException("Endless should finish when all points are gone.");
+            Debug.Log("River scene, shaders, fonts, timed collision and endless run checked.");
         }
 
         [MenuItem("Rapid Freeze/Build Windows player")]

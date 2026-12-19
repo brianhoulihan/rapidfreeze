@@ -69,10 +69,15 @@ namespace RapidFreeze
 
         public void Begin() => fx.PlayOneShot(start);
         public void Finish() => fx.PlayOneShot(finish);
-        public void Hit(Hazard kind) => fx.PlayOneShot(kind==Hazard.Hole ? hole : kind==Hazard.Branch ? branch : bank);
+        public void Hit(Hazard kind) => fx.PlayOneShot(kind switch
+        {
+            Hazard.Hole or Hazard.Water => hole,
+            Hazard.Branch or Hazard.Log => branch,
+            _ => bank
+        });
         public void Glide(SkatingRun run)
         {
-            if (run == null)
+            if (run == null || run.Height > 0)
             {
                 blades.Stop();
                 return;

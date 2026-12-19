@@ -9,7 +9,7 @@ namespace RapidFreeze
     {
         const int Ink = 0x102e53, Plum = 0x251e49, Frost = 0xd9f7ff;
         const int Orange = 0xff6426, Peach = 0xffdaa9, White = 0xffffff;
-        static readonly string[] Names = { "Ice hole", "Branch", "Riverbank" };
+        static readonly string[] Names = { "Ice hole", "Branch", "Riverbank", "Ice crack", "Log", "Open water", "Rock" };
         readonly Font title = Resources.Load<Font>("LilitaOne");
         readonly Font text = Resources.Load<Font>("Nunito");
         readonly Texture2D star = ScoreStar();
@@ -120,33 +120,70 @@ namespace RapidFreeze
             Fill(62,y,95,39,Plum,19,250);
             if (paint) GUI.DrawTexture(Area(35,y,29,29),star);
             Label(run.Points.ToString(),73,y,23);
-            Button(menu ? Control.Timer : Control.None,Clock(run.Remaining)+(menu ? "  v" : ""),
-                167,y,100,42,false,false,22);
+            bool edit = menu && !run.Endless;
+            string time = run.Endless ? Clock(System.Math.Floor(run.Elapsed)) : Clock(run.Remaining);
+            Button(edit ? Control.Timer : Control.None,time+(edit ? "  v" : ""),167,y,100,42,false,false,22);
+            if (run.Endless && !menu)
+            {
+                bool faster = run.SpeedStep > 0 && run.Elapsed % 10 < 1.5;
+                Fill(62,80,96,31,faster ? Peach : Plum,16,242);
+                Label($"Speed  {1+run.SpeedStep/10f:F1}x",62,80,15,faster ? Plum : Frost);
+            }
             Button(Control.Sound,muted ? "Muted" : "Sound",w-106,y,74,42,!muted,false,16);
-            Button(menu ? Control.Help : Control.Pause, menu ? "?" : "II",w-40,y,47,44,false,false,23);
+            if (menu) Button(Control.Help,"?",w-40,y,47,44,false,false,23);
+            else
+            {
+                Button(Control.Pause,"",w-40,y,44,44);
+                Fill(w-45,y,6,20,White,1.5f);
+                Fill(w-35,y,6,20,White,1.5f);
+            }
             if (!portrait && !Application.isMobilePlatform)
                 Button(Control.Fullscreen, Screen.fullScreen ? "Window" : "Full screen",w-204,y,106,42,false,false,16);
         }
 
-        void Intro(bool dusk)
+        void Intro(bool dusk,bool endless)
         {
             if (paint) Logo();
-            float x = portrait ? cx : 105, y = portrait ? h-154 : h-44;
+            float x = portrait ? cx : 105, y = portrait ? 194 : h-44;
             Fill(x,y+3,177,45,Ink,24,154);
             Fill(x,y,177,45,Plum,23,236);
             Button(Control.Day,"Day",x-42,y,79,37,!dusk);
             Button(Control.Dusk,"Dusk",x+42,y,79,37,dusk);
+            x = portrait ? cx : w-126;
+            y = portrait ? h-149 : h-44;
+            Fill(x,y+3,218,50,Ink,25,154);
+            Fill(x,y,218,50,Plum,25,236);
+            Button(Control.Timed,"Timed",x-53,y,102,42,!endless);
+            Button(Control.Endless,"Endless",x+53,y,102,42,endless);
             Button(Control.Start,"Start skating",cx,h-80,226,55,false,true,27);
-            string help = Input.touchSupported ? "Hold left or right to steer" : "Steer with A / D or the arrow keys";
+            string help = Input.touchSupported ? "Hold to steer  /  Tap Jump to leap" : "A / D to steer  /  W or Up to jump";
+            if (endless) help = "Faster every 10s  /  Ends at 0 points";
             Fill(cx,h-27,287,31,Ink,16,152);
             Label(help,cx,h-27,15,White,false);
         }
 
         void Steering(SkatingRun run,int steer)
         {
-            if (run.ImpactAge < 1.15)
+            Button(Control.Jump,"Jump",cx,h-63,128,60,false,run.Height==0,25);
+            bool warned = false;
+            for (int i=run.First;i<run.Course.Count;i++)
             {
-                float y = 99+(float)run.ImpactAge*15;
+                var item = run.Course[i];
+                double ahead = (item.Distance-run.Distance)/run.Speed;
+                if (ahead > 1.35) break;
+                if (ahead < .09 || item.Hit || run.Height>0) continue;
+                bool avoid = item.Kind == Hazard.Rock || item.Kind == Hazard.Water;
+                if (!item.RequiresJump && !avoid) continue;
+                float y = run.Endless && portrait ? 122 : 99;
+                bool now = ahead <= .66;
+                Fill(cx,y,222,41,now ? Orange : Ink,21,245);
+                Label(Names[(int)item.Kind]+(avoid ? "  /  Steer" : now ? "  /  Jump!" : " ahead"),cx,y,20);
+                warned = true;
+                break;
+            }
+            if (!warned && run.ImpactAge < 1.15)
+            {
+                float y = (run.Endless && portrait ? 122 : 99)+(float)run.ImpactAge*15;
                 Fill(cx,y,188,41,0x862d47,20,231);
                 Label(Names[(int)run.LastHit]+(run.LastLoss>0 ? "  -"+run.LastLoss : ""),cx,y,21);
             }
@@ -160,10 +197,10 @@ namespace RapidFreeze
 
         void Summary(SkatingRun run,bool results,float start)
         {
-            for (int j=0;j<3;j++)
+            for (int j=0;j<Names.Length;j++)
             {
-                float y = start+35*j;
-                Fill(cx,y,288,31,0xd6ebf6,11);
+                float y = start+26*j;
+                Fill(cx,y,288,24,0xd6ebf6,9);
                 Label(Names[j]+(results ? "  x "+run.Hits[j] : ""),cx-59,y,16,Ink,false);
                 int cost = results ? run.Losses[j] : SkatingRun.Penalty((Hazard)j);
                 Label(cost==0 ? "0" : "-"+cost,cx+102,y,18,0xb13c32);
@@ -196,7 +233,7 @@ namespace RapidFreeze
         {
             if (paint) GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture,
                 ScaleMode.StretchToFill,true,0,Tint(0x0a1636,1,148),0,0);
-            float height = mode == ScreenMode.Paused ? 304 : 434;
+            float height = mode == ScreenMode.Paused ? 304 : mode == ScreenMode.Timer ? 434 : 506;
             Fill(cx,cy+7,351,height+4,Ink,33,222);
             Fill(cx,cy,350,height,0xf4fbff,32);
             if (mode == ScreenMode.Timer) Timer(pending);
@@ -204,26 +241,36 @@ namespace RapidFreeze
             {
                 Label("Paused",cx,cy-99,36,Ink);
                 Button(Control.Resume,"Resume",cx,cy-26,268,51,false,true,24);
-                Button(Control.Start,"Restart run",cx,cy+37,268);
+                Button(Control.Start,Application.isMobilePlatform ? "Restart run" : "Restart run  (R)",cx,cy+37,268);
                 Button(Control.Home,"Main menu",cx,cy+94,268);
             }
             if (mode == ScreenMode.Help)
             {
-                Label("How to play",cx,cy-168,34,Ink);
-                Label("Keep as many of your 100 points",cx,cy-115,17,Ink,false);
-                Label("as you can until the timer ends.",cx,cy-92,17,Ink,false);
-                Label(Input.touchSupported ? "Hold either side of the ice to steer." : "Use A / D or the arrow keys to steer.",cx,cy-49,16,Ink,false);
-                Label(Input.touchSupported ? "Tap II to pause." : "Press Space to pause.",cx,cy-23,16,Ink,false);
-                Summary(run,false,cy+23);
-                Button(Control.Home,"Got it",cx,cy+158,268,49,false,true,23);
+                Label("How to play",cx,cy-218,32,Ink);
+                Label(run.Endless ? "Last until zero. Faster every 10s." : "Keep your points until time runs out.",cx,cy-179,16,Ink,false);
+                Label(Input.touchSupported ? "Hold either side to steer. Tap Jump." : "A / D to steer. W or Up to jump.",cx,cy-150,16,Ink,false);
+                Label("Jump cracks and logs. Avoid rocks",cx,cy-124,16,Ink,false);
+                Label("and open water. Jump or steer",cx,cy-103,16,Ink,false);
+                Label("around branches and small holes.",cx,cy-82,16,Ink,false);
+                Summary(run,false,cy-45);
+                Button(Control.Home,"Got it",cx,cy+188,268,49,false,true,23);
             }
             if (mode == ScreenMode.Results)
             {
-                Label(run.Points == 100 ? "Perfect run!" : "Run complete",cx,cy-165,34,Ink);
-                Label(run.Points+" / 100",cx,cy-103,44,0x186a9e);
-                Summary(run,true,cy-35);
-                Button(Control.Start,"Skate again",cx,cy+102,268,52,false,true,24);
-                Button(Control.Home,"Main menu",cx,cy+163,268);
+                if (run.Endless)
+                {
+                    Label("Time survived",cx,cy-174,32,Ink);
+                    Label(Clock(System.Math.Floor(run.Elapsed)),cx,cy-125,47,0x186a9e);
+                    Label(System.Math.Round(run.Distance)+" m skated",cx,cy-82,18,Ink,false);
+                }
+                else
+                {
+                    Label(run.Points == 100 ? "Perfect run!" : "Run complete",cx,cy-165,34,Ink);
+                    Label(run.Points+" / 100",cx,cy-103,44,0x186a9e);
+                }
+                Summary(run,true,cy-49);
+                Button(Control.Start,Application.isMobilePlatform ? "Skate again" : "Skate again  (R)",cx,cy+156,268,49,false,true,24);
+                Button(Control.Home,"Main menu",cx,cy+215,268);
             }
         }
 
@@ -245,7 +292,7 @@ namespace RapidFreeze
             if (mode == ScreenMode.Menu || mode == ScreenMode.Skating)
             {
                 Header(mode,run,muted);
-                if (mode == ScreenMode.Menu) Intro(dusk);
+                if (mode == ScreenMode.Menu) Intro(dusk,run.Endless);
                 else Steering(run,steer);
             }
             else Panel(mode,run,pending);

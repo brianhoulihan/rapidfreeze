@@ -10,15 +10,21 @@ This folder is a standalone Unity 6.7 LTS project. It contains the C# game, scen
 
 ## Play
 
-- Choose **Dusk** (default) or **Day**. Tap the clock to set a run from 1 to 3,600 seconds. The default is 60.
+- Choose **Dusk** (default) or **Day** with either game mode.
+- **Timed** is selected by default. Tap the clock to set a run from 1 to 3,600 seconds. The default is 60. Skating continues until the timer expires even if your points reach zero.
+- **Endless** runs until you reach zero points. The clock counts up and speed increases every 10 seconds by 10% of the starting speed. The results show time survived and distance skated. Switching back to Timed restores your timer setting.
 - Start with **Start skating**, Space, or Enter. Steer with A and D, the arrow keys, or by holding the left or right side of the screen. You can also click and hold with the mouse.
-- Each run begins with 100 points. Ice holes cost 15, branches cost 10, and riverbanks cost 5. A short grace period protects you from repeated penalties. The timer keeps running at zero points.
-- Press Space or Escape, or tap **II**, to pause. Resume, restart, or go back to the menu. After time runs out, review the breakdown and try a new course.
+- Tap **Jump** between the steering buttons or press **W** or **Up**. Aim to take off about half a second before reaching an obstacle. You can still steer in the air, with less control. Land before jumping again.
+- Each run begins with 100 points. Jump over or steer around small holes (15 points) and branches (10). Riverbanks cost 5. A short grace period protects you from repeated penalties.
+- Around 20 seconds in, jump across cracks (10) and fallen logs (15) that span the river. Around 40 seconds in, steer around open water (20) and snow-covered rocks (10). After about a minute, watch for branches alongside those hazards. These sections depend on distance, so falling in can delay them.
+- Every start and replay gives you five seconds of clear ice. Press Space or Escape, or tap the two-bar pause icon, to pause. Press **R** when paused or on the results screen to restart in the same mode. Space and Enter also replay a finished run.
 - The menu is quiet. Tap **Sound** to mute, then **Muted** to turn sound back on and hear a two-note chime. On iPhone, check Silent Mode, media volume, and whether sound is going to headphones.
 
 ## Verify and build
 
-Choose **Rapid Freeze → Check project** to check the scene asset, shader imports, fonts, and opening collision. For a quick play check, stay centered for three seconds. The skater should miss the first two obstacles, then hit the first center hole and drop to 85 points. Pause and resume, try both lighting presets, and set a short run to check the results and replay buttons.
+Choose **Rapid Freeze → Check project** to check the scene asset, shader imports, fonts, and opening collision. For a quick play check, stay centered for eight seconds. The skater should miss the first two obstacles, then hit the first center hole and drop to 85 points. Pause and resume, try both lighting presets, and set a short run to check the results and replay buttons.
+
+For a jump check, start again, stay centered, and jump at about seven seconds. You should clear the first center hole with 100 points. Check that the skate sound stops in the air and resumes on landing.
 
 To check audio recovery, change the audio output during a run, for example by disconnecting headphones. Resume if paused. Listen for the blades and the next impact. Repeat while muted and verify that the game stays silent until you turn sound back on.
 

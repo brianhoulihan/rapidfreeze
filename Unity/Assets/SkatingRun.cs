@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace RapidFreeze
 {
-    public enum Hazard { Hole, Branch, Bank }
+    public enum Hazard { Hole, Branch, Bank, Crack, Log, Water, Rock }
 
     public sealed class Obstacle
     {
@@ -11,6 +11,20 @@ namespace RapidFreeze
         public readonly double Distance, Offset;
         public readonly int Seed;
         public bool Hit;
+        public bool RequiresJump => Kind == Hazard.Crack || Kind == Hazard.Log;
+
+        public bool Contact(double dx, double dz, double height)
+        {
+            switch (Kind)
+            {
+                case Hazard.Branch: return height < .29 && Math.Abs(dx) < 1.42 && Math.Abs(dz) < .55;
+                case Hazard.Crack: return height < .06 && Math.Abs(dz) < .35;
+                case Hazard.Log: return height < .51 && Math.Abs(dz) < .47;
+                case Hazard.Rock: return dx*dx/1.21 + dz*dz < 1;
+                case Hazard.Water: return dx*dx/4 + dz*dz/2.25 < 1;
+                default: return height < .05 && dx*dx/1.5625 + dz*dz/1.0816 < 1;
+            }
+        }
 
         public Obstacle(Hazard kind, double distance, double offset, int seed = 0)
         {
@@ -39,36 +53,70 @@ namespace RapidFreeze
             return Math.Max(0, Math.Min(1, (39 - d) / 14));
         }
 
-        public static List<Obstacle> Generate(uint seed, double length)
+        public static List<Obstacle> Generate(uint seed, double length) =>
+            new Generator(seed).Extend(length);
+
+        // Keep the random stream and lane history when adding more river.
+        internal sealed class Generator
         {
+            readonly List<Obstacle> items = new List<Obstacle>();
+            uint seed;
+            int previous, crossing, detour;
+            // Approximate 20, 40 and 60 seconds at cruising speed.
+            double nextCrossing = 181, nextDetour = 390;
+            // At five seconds the faster of the two starts has covered 42.82 m.
+            const double LeadIn = 42;
+            double s = LeadIn + 36;
+
+            public Generator(uint seed)
+            {
+                this.seed = seed;
+                Add(Hazard.Hole, LeadIn + 3.8, -2.75);
+                Add(Hazard.Branch, LeadIn + 6.5, 2.67);
+                Add(Hazard.Hole, LeadIn + 21, 0);
+            }
+
             // Match the unsigned 32-bit stream used in the browser game.
             double Next()
             {
                 seed = unchecked(seed * 1664525u + 1013904223u);
                 return seed / 4294967296.0;
             }
-            var items = new List<Obstacle>();
             void Add(Hazard kind, double at, double offset) =>
                 items.Add(new Obstacle(kind, at, offset, (int)(Next() * 100000)));
 
-            Add(Hazard.Hole, 3.8, -2.75);
-            Add(Hazard.Branch, 6.5, 2.67);
-            Add(Hazard.Hole, 21, 0);
-            int previous = 0;
-            for (double s = 36; s < length; s += 13 + Next() * 6)
+            public List<Obstacle> Extend(double length)
             {
-                int lane = (int)(Next() * 3) - 1;
-                if (lane == previous) lane = (lane + 2) % 3 - 1;
-                var kind = Next() < .52 ? Hazard.Hole : Hazard.Branch;
-                Add(kind, s, lane * (2.55 + Next() * .6));
-                if (s > 65 && Next() < .44)
+                for (; s < length; s += 13 + Next() * 6)
                 {
-                    int side = lane == 0 ? (Next() < .5 ? 1 : -1) : 0;
-                    Add(kind == Hazard.Hole ? Hazard.Branch : Hazard.Hole, s + .9, side * 2.9);
+                    if (s >= nextCrossing)
+                    {
+                        Add(crossing++ % 2 == 0 ? Hazard.Crack : Hazard.Log, s, 0);
+                        nextCrossing = s + 65 + Next()*22;
+                        continue;
+                    }
+                    if (s >= nextDetour)
+                    {
+                        int side = Next() < .5 ? -1 : 1;
+                        Add(detour++ % 2 == 0 ? Hazard.Rock : Hazard.Water, s, side*1.45);
+                        // A branch in the open lane asks for both a turn and a jump.
+                        if (s >= 630 && Next() < .65) Add(Hazard.Branch,s+.6,-side*2.37);
+                        nextDetour = s + 48 + Next()*14;
+                        continue;
+                    }
+                    int lane = (int)(Next() * 3) - 1;
+                    if (lane == previous) lane = (lane + 2) % 3 - 1;
+                    var kind = Next() < .52 ? Hazard.Hole : Hazard.Branch;
+                    Add(kind, s, lane * (2.55 + Next() * .6));
+                    if (s > 65 && Next() < .44)
+                    {
+                        int side = lane == 0 ? (Next() < .5 ? 1 : -1) : 0;
+                        Add(kind == Hazard.Hole ? Hazard.Branch : Hazard.Hole, s + .9, side * 2.9);
+                    }
+                    previous = lane;
                 }
-                previous = lane;
+                return items;
             }
-            return items;
         }
     }
 
@@ -76,10 +124,15 @@ namespace RapidFreeze
     {
         public const int MaxSeconds = 3600;
         public readonly int Duration;
+        public readonly bool Endless;
+        readonly River.Generator generator;
         public readonly List<Obstacle> Course;
-        public readonly int[] Hits = new int[3], Losses = new int[3];
+        public readonly int[] Hits = new int[7], Losses = new int[7];
         public double Elapsed { get; private set; }
-        public double Remaining => Duration - Elapsed;
+        public double Remaining => Endless ? double.PositiveInfinity : Duration - Elapsed;
+        public bool Finished => Endless ? Points == 0 : Remaining <= 0;
+        public int SpeedStep => (int)(Elapsed / 10);
+        public double Speed => Endless ? 8.4 * (1 + SpeedStep / 10.0) : 8.4 + Math.Min(Elapsed * .065, 3.2);
         public double Distance { get; private set; }
         public double Offset { get; private set; }
         public double Velocity { get; private set; }
@@ -92,22 +145,53 @@ namespace RapidFreeze
         public double ImpactAge => Elapsed - hitTime;
         double hitTime = double.NegativeInfinity;
         int bankSide;
+        public const double Windup = .07, Flight = .76;
+        double jumpTime = double.NegativeInfinity;
+        public double JumpAge => Elapsed - jumpTime;
+        public bool InWater => LastHit == Hazard.Hole || LastHit == Hazard.Water;
+        public double Height
+        {
+            get
+            {
+                double t = JumpAge - Windup;
+                return t > 0 && t < Flight ? 5.6*t*(Flight-t) : 0;
+            }
+        }
 
-        public SkatingRun(int seconds = 60, uint seed = 12)
+        public bool Jump()
+        {
+            if (Finished || JumpAge < Windup + Flight + .13 || (InWater && ImpactAge < .86)) return false;
+            jumpTime = Elapsed;
+            return true;
+        }
+
+        public SkatingRun(int seconds = 60, uint seed = 12, bool endless = false)
         {
             if (seconds < 1 || seconds > MaxSeconds)
                 throw new ArgumentOutOfRangeException(nameof(seconds));
             Duration = seconds;
-            Course = River.Generate(seed, seconds * 12 + 90);
+            Endless = endless;
+            if (endless)
+            {
+                generator = new River.Generator(seed);
+                Course = generator.Extend(360);
+            }
+            else Course = River.Generate(seed, seconds * 12 + 90);
         }
 
-        public static int Penalty(Hazard kind) =>
-            kind == Hazard.Hole ? 15 : kind == Hazard.Branch ? 10 : 5;
+        public static int Penalty(Hazard kind) => kind switch
+        {
+            Hazard.Bank => 5,
+            Hazard.Hole or Hazard.Log => 15,
+            Hazard.Water => 20,
+            _ => 10
+        };
 
         void Collide(Hazard kind)
         {
             if (ImpactAge < 1.05) return;
             LastHit = kind;
+            if (InWater || kind == Hazard.Rock) jumpTime = double.NegativeInfinity;
             LastLoss = Math.Min(Points, Penalty(kind));
             Points -= LastLoss;
             Hits[(int)kind]++;
@@ -120,16 +204,19 @@ namespace RapidFreeze
         public void Advance(double seconds, int direction)
         {
             // Limit to 10 ms steps so even a slow frame catches thin branches.
-            double until = Math.Min(Duration, Elapsed + seconds);
-            while (Elapsed < until)
+            double until = Endless ? Elapsed + seconds : Math.Min(Duration, Elapsed + seconds);
+            while (Elapsed < until && !Finished)
             {
                 double dt = Math.Min(.01, until - Elapsed);
+                double speed = Speed;
+                // Split at speed changes and keep even very fast steps shorter than a branch.
+                if (Endless) dt = Math.Min(dt, Math.Min((SpeedStep + 1) * 10 - Elapsed, .5 / speed));
                 Elapsed = Math.Min(until, Elapsed + dt);
-                bool recovering = LastHit == Hazard.Hole && ImpactAge < .72;
-                double speed = 8.4 + Math.Min(Elapsed * .065, 3.2);
-                Distance += dt * speed * (recovering ? .32 : 1);
+                bool recovering = InWater && ImpactAge < .72;
+                Distance += dt * (Endless ? speed : Speed) * (recovering ? .32 : 1);
                 int input = bankSide == 0 ? direction : -bankSide;
-                Velocity += (input * 7.6 - Velocity) * (1 - Math.Exp(-9.5 * dt));
+                double response = Height > 0 && bankSide == 0 ? 3.5 : 9.5;
+                Velocity += (input * 7.6 - Velocity) * (1 - Math.Exp(-response * dt));
                 Offset += Velocity * dt;
 
                 double edge = River.HalfWidth(Distance) - .44;
@@ -144,6 +231,12 @@ namespace RapidFreeze
                 else if (Math.Abs(Offset) < edge - 1.28) bankSide = 0;
 
                 while (First < Course.Count && Course[First].Distance < Distance - 2) First++;
+                if (Endless && First >= 10)
+                {
+                    Course.RemoveRange(0, First - 3);
+                    First = 3;
+                    generator.Extend(Distance + 360);
+                }
                 for (int i = First; i < Course.Count; i++)
                 {
                     var item = Course[i];
@@ -151,10 +244,7 @@ namespace RapidFreeze
                     if (dz < -1.5) break;
                     if (item.Hit) continue;
                     double dx = Offset - item.Offset;
-                    bool overlap = item.Kind == Hazard.Branch
-                        ? Math.Abs(dx) < 1.42 && Math.Abs(dz) < .55
-                        : dx * dx / (1.25 * 1.25) + dz * dz / (1.04 * 1.04) < 1;
-                    if (!overlap) continue;
+                    if (!item.Contact(dx,dz,Height)) continue;
                     item.Hit = true;
                     Collide(item.Kind);
                 }
