@@ -8,12 +8,11 @@ namespace RapidFreeze
         const string TallKey = "pads.portrait", WideKey = "pads.landscape";
         readonly PadLayout tall = LoadPads(TallKey), wide = LoadPads(WideKey);
         PadLayout pads;
-        bool editingJump;
         enum Gesture { None, Move, Size, Opacity }
         Gesture gesture;
         int? editorFinger;
         Vector2 grab;
-        PadLayout.Pad Target => editingJump ? pads.jump : pads.steer;
+        PadLayout.Pad Target => pads.steer;
 
         static PadLayout LoadPads(string key)
         {
@@ -21,7 +20,6 @@ namespace RapidFreeze
             if (PlayerPrefs.HasKey(key+".steer.x"))
             {
                 LoadPad(key+".steer",layout.steer);
-                LoadPad(key+".jump",layout.jump);
                 layout.initialized = true;
             }
             return layout;
@@ -47,7 +45,6 @@ namespace RapidFreeze
         {
             if (!layout.initialized) return;
             SavePad(key+".steer",layout.steer);
-            SavePad(key+".jump",layout.jump);
         }
 
         public void SavePads()
@@ -79,13 +76,7 @@ namespace RapidFreeze
 
         Vector2 Local(Vector2 pos) => new Vector2((pos.x-x0)/scale,(Screen.height-pos.y-y0)/scale);
 
-        public bool JumpZone(Vector2 pos)
-        {
-            var p = Local(pos);
-            return pads.IsJump(p.x,p.y);
-        }
-
-        void DrawPads(float steer,bool grounded,bool editing)
+        void DrawSteering(float steer,bool editing)
         {
             if (!paint) return;
             if (editing)
@@ -100,10 +91,6 @@ namespace RapidFreeze
             Label("Drag to steer",a.x,a.y-10*k,16*k);
             Fill(a.x,a.y+14*k,110*k,4*k,Frost,2*k,164);
             Fill(a.x+steer*53*k,a.y+14*k,15*k,15*k,Orange,8*k);
-            var b = pads.jump;
-            padOpacity = b.opacity;
-            Fill(b.x,b.y,130*b.size,58*b.size,grounded ? Orange : Plum,29*b.size);
-            Label("Jump",b.x,b.y,24*b.size);
             padOpacity = 1;
         }
 
@@ -122,14 +109,13 @@ namespace RapidFreeze
             Button(Control.Swap,"Swap sides",cx-114,29,117,42,false,false,16);
             Button(Control.ResetPads,"Reset",cx,29,92,42,false,false,17);
             Button(Control.SavePads,"Save",cx+114,29,117,42,false,true,18);
-            Slider(editingJump ? "Jump size" : "Steer size",78,(Target.size-.8f)/.45f,RoundToInt(Target.size*100));
+            Slider("Steer size",78,(Target.size-.8f)/.45f,RoundToInt(Target.size*100));
             Slider("Opacity",126,(Target.opacity-.25f)/.75f,RoundToInt(Target.opacity*100));
-            DrawPads(0,true,true);
-            if (gesture == Gesture.None && pads.steer.y-pads.steer.halfHeight > 227 &&
-                pads.jump.y-pads.jump.halfHeight > 227)
+            DrawSteering(0,true);
+            if (gesture == Gesture.None && pads.steer.y-pads.steer.halfHeight > 227)
             {
                 Fill(cx,193,336,42,Plum,20,210);
-                Label("Drag either control to move or select it",cx,193,16,White,false);
+                Label("Drag the steering control to move it",cx,193,16,White,false);
             }
         }
 
@@ -140,9 +126,8 @@ namespace RapidFreeze
             {
                 if (Abs(p.x-cx-4) <= 96 && Abs(p.y-78) < 24) gesture = Gesture.Size;
                 else if (Abs(p.x-cx-4) <= 96 && Abs(p.y-126) < 24) gesture = Gesture.Opacity;
-                else if (pads.jump.Contains(p.x,p.y,4) || pads.steer.Contains(p.x,p.y,4))
+                else if (pads.steer.Contains(p.x,p.y,4))
                 {
-                    editingJump = pads.jump.Contains(p.x,p.y,4);
                     gesture = Gesture.Move;
                     grab = p-new Vector2(Target.x,Target.y);
                 }

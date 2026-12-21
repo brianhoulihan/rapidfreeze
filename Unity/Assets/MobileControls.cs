@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace RapidFreeze
 {
@@ -10,14 +11,17 @@ namespace RapidFreeze
         public Scheme Mode;
         public int Sensitivity = 1;
         public bool Haptics = true;
+        const float TapSlop = .022f;
+        readonly Dictionary<int,(float x,float y,double start)> taps = new Dictionary<int,(float,float,double)>();
         int? owner;
         float origin, neutral, filtered;
         public float DragValue { get; private set; }
-        public bool Dragging => owner.HasValue;
+        public bool Tracking => owner.HasValue || taps.Count != 0;
         float Gain => Sensitivity == 0 ? .7f : Sensitivity == 2 ? 1.45f : 1f;
 
         public void Reset(float gravityX)
         {
+            taps.Clear();
             owner = null;
             DragValue = filtered = 0;
             neutral = gravityX;
@@ -29,16 +33,23 @@ namespace RapidFreeze
             return Math.Sign(value) * Math.Max(0f, Math.Min(1f, amount));
         }
 
-        // Only the finger that started in the steering area owns steering until lifted.
-        // A jump finger never becomes a steering finger when it crosses the middle.
-        public bool Touch(int id, bool began, bool jumpZone, float x)
+        // Decide on release so a drag can start anywhere. Once a finger travels
+        // beyond the tolerance it cannot become a tap by returning to its start.
+        static bool WithinTap(float dx,float dy) => dx*dx + dy*dy <= TapSlop*TapSlop;
+
+        public bool Touch(int id,bool began,float x,float y,double now)
         {
-            if (began && (Mode == Scheme.Tilt || (Mode == Scheme.Drag && jumpZone))) return true;
+            if (Mode == Scheme.Tilt) return began;
             if (Mode != Scheme.Drag) return false;
-            if (began && !owner.HasValue)
+            if (began) taps[id] = (x,y,now);
+            if (taps.TryGetValue(id,out var start) && !WithinTap(x-start.x,y-start.y))
             {
-                owner = id;
-                origin = x;
+                taps.Remove(id);
+                if (!owner.HasValue)
+                {
+                    owner = id;
+                    origin = start.x;
+                }
             }
             if (owner == id)
             {
@@ -49,11 +60,17 @@ namespace RapidFreeze
             return false;
         }
 
-        public void End(int id)
+        public bool End(int id,float x,float y,double now,bool canceled = false)
         {
-            if (owner != id) return;
-            owner = null;
-            DragValue = 0;
+            if (owner == id)
+            {
+                owner = null;
+                DragValue = 0;
+            }
+            if (!taps.TryGetValue(id,out var start)) return false;
+            taps.Remove(id);
+            return !canceled && Mode == Scheme.Drag && now-start.start <= .30 &&
+                   WithinTap(x-start.x,y-start.y);
         }
 
         public float Tilt(float gravityX, float dt)

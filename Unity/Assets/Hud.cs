@@ -27,7 +27,7 @@ namespace RapidFreeze
             this.canTilt = canTilt;
         }
 
-        string Hint => controls.Mode == Scheme.Drag ? "Drag to steer  /  Tap near Jump" :
+        string Hint => controls.Mode == Scheme.Drag ? "Drag to steer  /  Tap anywhere to jump" :
                        controls.Mode == Scheme.Tilt ? "Tilt to steer  /  Tap to jump" :
                        Input.touchSupported ? "Hold either side  /  Tap Jump" : "A / D to steer  /  W or Up to jump";
 
@@ -181,7 +181,16 @@ namespace RapidFreeze
         {
             if (controls.Mode == Scheme.Classic)
                 Button(Control.Jump,"Jump",cx,h-63,128,60,false,run.Height==0,25);
-            else if (controls.Mode == Scheme.Drag) DrawPads(steer,run.Height==0,false);
+            else if (controls.Mode == Scheme.Drag)
+            {
+                DrawSteering(steer,false);
+                if (run.Elapsed < 3.5)
+                {
+                    float y = run.Endless && portrait ? 122 : 99;
+                    Fill(cx,y,260,46,Ink,23,235);
+                    Label("Tap anywhere to jump",cx,y,22);
+                }
+            }
             else
             {
                 float x = cx;
@@ -267,9 +276,9 @@ namespace RapidFreeze
             Button(Control.Drag,"Drag & Tap",cx,cy-166,284,43,drag);
             Button(canTilt ? Control.Tilt : Control.None,canTilt ? "Tilt & Tap" : "Tilt unavailable",cx,cy-115,284,43,tilt);
             Button(Control.Classic,"Classic",cx,cy-64,284,43,controls.Mode == Scheme.Classic);
-            Label(drag ? "Slide near the steering control." : tilt ? "Hold level at start or resume." :
+            Label(drag ? "Drag left or right to steer." : tilt ? "Hold level at start or resume." :
                 "Hold either side to steer.",cx,cy-18,16,Ink,false);
-            Label(drag ? "Tap near Jump to leap." : tilt ? "Tilt to steer. Tap to jump." :
+            Label(drag ? "Tap anywhere to jump." : tilt ? "Tilt to steer. Tap to jump." :
                 "Tap Jump in the middle.",cx,cy+4,16,Ink,false);
             if (drag || tilt)
             {

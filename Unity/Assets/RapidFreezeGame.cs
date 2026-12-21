@@ -211,10 +211,16 @@ namespace RapidFreeze
             int count = Input.touchCount;
             float span = Mathf.Max(1,Mathf.Min(Screen.width,Screen.height));
             bool mouseHeld = !Application.isMobilePlatform && Input.GetMouseButton(0);
+            double now = Time.unscaledTimeAsDouble;
+            if (count == 0 && !Application.isMobilePlatform && Input.GetMouseButtonUp(0))
+            {
+                var mouse = Input.mousePosition;
+                if (controls.End(-1,mouse.x/span,mouse.y/span,now) && mode == ScreenMode.Skating) Jump();
+            }
             if (count == 0 && !mouseHeld)
             {
                 hud.CancelDrag();
-                if (controls.Dragging) controls.Reset(0);
+                if (controls.Tracking) controls.Reset(0);
             }
             for (int i=0;i<Mathf.Max(1,count);i++)
             {
@@ -229,7 +235,8 @@ namespace RapidFreeze
                     {
                         jumpTouches.Remove(finger);
                         hud.Release(finger);
-                        controls.End(finger);
+                        if (controls.End(finger,touch.position.x/span,touch.position.y/span,now,
+                            touch.phase == TouchPhase.Canceled) && mode == ScreenMode.Skating) Jump();
                         continue;
                     }
                     pos = touch.position;
@@ -259,10 +266,10 @@ namespace RapidFreeze
                     continue;
                 }
                 if (jumpTouches.Contains(finger) || mode != ScreenMode.Skating) continue;
-                if (pos.y >= Screen.safeArea.yMax - hud.HeaderHeight && (down || controls.Mode == Scheme.Classic)) continue;
+                if (controls.Mode != Scheme.Drag && pos.y >= Screen.safeArea.yMax - hud.HeaderHeight && (down || controls.Mode == Scheme.Classic)) continue;
                 if (controls.Mode != Scheme.Classic)
                 {
-                    if (controls.Touch(finger,down,down && hud.JumpZone(pos),pos.x/span)) Jump();
+                    if (controls.Touch(finger,down,pos.x/span,pos.y/span,now)) Jump();
                     continue;
                 }
                 if (pos.x < Screen.width*.5f) left = true;

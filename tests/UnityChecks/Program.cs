@@ -17,17 +17,15 @@ foreach (var (w,h) in new[] { (385,736), (390,844), (780,555), (1200,555) })
     var layout = new PadLayout();
     layout.Fit(w,h);
     var a = layout.steer;
-    var b = layout.jump;
-    Check(!layout.IsJump(10,h-100) && layout.IsJump(w-10,h-100), "default touch areas");
+    Check(a.x < w/2, "default steering side");
     layout.Swap();
-    Check(layout.IsJump(10,h-100) && !layout.IsJump(w-10,h-100), "left-handed areas");
+    Check(a.x > w/2, "mirrored steering");
     layout.Move(a,w/2,220);
-    layout.Move(b,w/2,h-60);
-    Check(!layout.IsJump(w/2,250) && layout.IsJump(w/2,h-100), "vertical layout");
+    Check(a.Contains(w/2,220), "moved steering");
     var random = new Random(48);
     for (int i=0; i<300; i++)
     {
-        var target = i%2 == 0 ? a : b;
+        var target = a;
         target.size = (float)random.NextDouble()*2;
         target.opacity = (float)random.NextDouble();
         layout.Move(target,random.Next(-100,w+100),random.Next(-100,h+100));
@@ -35,37 +33,46 @@ foreach (var (w,h) in new[] { (385,736), (390,844), (780,555), (1200,555) })
         Check(target.size >= .8f && target.size <= 1.25f && target.opacity >= .25f, "slider limits");
         Check(target.x >= target.halfWidth && target.x+target.halfWidth <= w &&
             target.y-target.halfHeight >= 167 && target.y+target.halfHeight <= h, "safe area");
-        Check(Math.Abs(a.x-b.x) > a.halfWidth+b.halfWidth || Math.Abs(a.y-b.y) > a.halfHeight+b.halfHeight, "no overlap");
-        Check(!layout.IsJump(a.x,a.y) && layout.IsJump(b.x,b.y), "hit targets follow graphics");
     }
     layout.Reset();
-    Check(layout.steer.x < layout.jump.x && layout.steer.size == 1 && layout.jump.opacity == 1, "reset");
+    Check(layout.steer.x < w/2 && layout.steer.size == 1 && layout.steer.opacity == 1, "reset");
 }
 
 var pad = new MobileControls();
 Check(pad.Mode == Scheme.Drag, "default drag");
-Check(!pad.Touch(3,true,false,.48f), "anchor");
-Near(pad.DragValue,0,"centered");
-pad.Touch(3,false,true,.55f);
+foreach (float x in new[] { .02f,.5f,.97f,1.7f })
+{
+    Check(!pad.Touch(3,true,x,.1f,0),"wait for release");
+    Check(pad.End(3,x+.005f,.1f,.1),"tap anywhere");
+    Check(!pad.End(3,x,.1f,.12),"no repeat");
+}
+pad.Touch(3,true,.48f,.4f,0);
+pad.Touch(3,false,.55f,.4f,.05);
 float gentle = pad.DragValue;
 Check(gentle > 0 && gentle < 1, "proportional movement across midpoint");
-Check(pad.Touch(5,true,true,.92f), "second thumb jumps");
-Check(!pad.Touch(5,false,false,.24f), "held jump never repeats");
-pad.End(5);
+pad.Touch(5,true,.12f,.9f,.06);
+Check(pad.End(5,.12f,.9f,.15),"second thumb jumps");
 Near(pad.DragValue,gentle,"independent thumbs");
-pad.Touch(3,false,false,.2f);
+pad.Touch(3,false,.2f,.4f,.18);
 Near(pad.DragValue,-1,"left clamp");
-pad.End(3);
+Check(!pad.End(3,.48f,.4f,.2),"drag returning to start never jumps");
 Near(pad.DragValue,0,"release");
+pad.Touch(4,true,.85f,.3f,0);
+Check(!pad.End(4,.85f,.3f,.6),"hold");
+pad.Touch(4,true,.85f,.3f,0);
+Check(!pad.End(4,.85f,.4f,.1),"motion on release");
+pad.Touch(4,true,.85f,.3f,0);
+Check(!pad.End(4,.85f,.3f,.1,true),"canceled touch");
 pad.Sensitivity = 2;
-pad.Touch(6,true,false,.2f);
-pad.Touch(6,false,false,.27f);
-Check(pad.DragValue > gentle,"drag sensitivity");
+pad.Touch(6,true,.8f,.6f,0);
+pad.Touch(6,false,.87f,.6f,.05);
+Check(pad.DragValue > gentle,"drag sensitivity on right");
+pad.Touch(7,true,.3f,.4f,.06);
 pad.Reset(.12f);
-Check(!pad.Dragging && pad.DragValue == 0, "pause clears steering");
+Check(!pad.Tracking && pad.DragValue == 0 && !pad.End(7,.3f,.4f,.1), "pause clears steering and taps");
 pad.Mode = Scheme.Tilt;
 Near(pad.Tilt(.13f,1),0,"tilt dead zone");
-Check(pad.Touch(0,true,false,.1f) && pad.Touch(1,true,true,.9f),"tilt jump on either side");
+Check(pad.Touch(0,true,.1f,.2f,0) && pad.Touch(1,true,.9f,.2f,0),"tilt jump on either side");
 Near(pad.Tilt(-.2f,1),-1,"tilt left");
 Near(pad.Tilt(.5f,1),1,"tilt right");
 pad.Reset(.18f);
