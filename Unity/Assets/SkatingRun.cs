@@ -61,19 +61,17 @@ namespace RapidFreeze
         {
             readonly List<Obstacle> items = new List<Obstacle>();
             uint seed;
-            int previous, crossing, detour;
+            int previous = 2, crossing, detour; // 2 is outside the three lanes (-1, 0, 1).
             // Approximate 20, 40 and 60 seconds at cruising speed.
             double nextCrossing = 181, nextDetour = 390;
-            // At five seconds the faster of the two starts has covered 42.82 m.
-            const double LeadIn = 42;
-            double s = LeadIn + 36;
+            double s;
 
             public Generator(uint seed)
             {
                 this.seed = seed;
-                Add(Hazard.Hole, LeadIn + 3.8, -2.75);
-                Add(Hazard.Branch, LeadIn + 6.5, 2.67);
-                Add(Hazard.Hole, LeadIn + 21, 0);
+                // At four seconds Timed covers 34.13 m and Endless 33.6 m.
+                // Leave room for the collision radius, then use normal random lanes.
+                s = 35.75 + Next() * 1.5;
             }
 
             // Match the unsigned 32-bit stream used in the browser game.

@@ -12,6 +12,36 @@ void Near(double value, double expected, string field)
     Check(Math.Abs(value - expected) < .000001, $"{field} {value} vs {expected}");
 }
 
+foreach (var (w,h) in new[] { (385,736), (390,844), (780,555), (1200,555) })
+{
+    var layout = new PadLayout();
+    layout.Fit(w,h);
+    var a = layout.steer;
+    var b = layout.jump;
+    Check(!layout.IsJump(10,h-100) && layout.IsJump(w-10,h-100), "default touch areas");
+    layout.Swap();
+    Check(layout.IsJump(10,h-100) && !layout.IsJump(w-10,h-100), "left-handed areas");
+    layout.Move(a,w/2,220);
+    layout.Move(b,w/2,h-60);
+    Check(!layout.IsJump(w/2,250) && layout.IsJump(w/2,h-100), "vertical layout");
+    var random = new Random(48);
+    for (int i=0; i<300; i++)
+    {
+        var target = i%2 == 0 ? a : b;
+        target.size = (float)random.NextDouble()*2;
+        target.opacity = (float)random.NextDouble();
+        layout.Move(target,random.Next(-100,w+100),random.Next(-100,h+100));
+        layout.Fit(w,h);
+        Check(target.size >= .8f && target.size <= 1.25f && target.opacity >= .25f, "slider limits");
+        Check(target.x >= target.halfWidth && target.x+target.halfWidth <= w &&
+            target.y-target.halfHeight >= 167 && target.y+target.halfHeight <= h, "safe area");
+        Check(Math.Abs(a.x-b.x) > a.halfWidth+b.halfWidth || Math.Abs(a.y-b.y) > a.halfHeight+b.halfHeight, "no overlap");
+        Check(!layout.IsJump(a.x,a.y) && layout.IsJump(b.x,b.y), "hit targets follow graphics");
+    }
+    layout.Reset();
+    Check(layout.steer.x < layout.jump.x && layout.steer.size == 1 && layout.jump.opacity == 1, "reset");
+}
+
 var pad = new MobileControls();
 Check(pad.Mode == Scheme.Drag, "default drag");
 Check(!pad.Touch(3,true,false,.48f), "anchor");
@@ -93,16 +123,23 @@ foreach (var scenario in doc.RootElement.EnumerateArray())
 Check(checks > 0, "no scenarios");
 foreach (bool endless in new[] { false, true })
 {
-    for (uint seed=0; seed<16; seed++)
+    var starts = new List<Obstacle[]>();
+    for (uint seed=0; seed<64; seed++)
     {
         var opening = new SkatingRun(60,seed,endless);
-        opening.Advance(5,0);
-        Check(opening.Course.All(o => o.Distance > opening.Distance+1.5), "five seconds of clear ice");
+        opening.Advance(4,0);
+        Check(opening.Course[0].Distance > opening.Distance+1.5, "four seconds of clear ice");
         Check(opening.Points == 100 && opening.Impacts == 0, "hands-free start");
-        opening.Advance(2,0);
-        if (seed % 2 == 0) opening.Jump();
-        opening.Advance(1,0);
-        Check(opening.Points == (seed % 2 == 0 ? 100 : 85), "opening jump timing");
+        starts.Add(opening.Course.Take(3).ToArray());
+        opening.Advance(.5,0);
+        Check(opening.Course[0].Hit || opening.Course[0].Distance < opening.Distance, "first obstacle by 4.5 seconds");
+    }
+    for (int i=0; i<3; i++)
+    {
+        var slot = starts.Select(start => start[i]);
+        Check(slot.Select(o => o.Kind).ToHashSet().SetEquals(new[] { Hazard.Hole, Hazard.Branch }), "opening types " + i);
+        Check(slot.Select(o => Math.Sign(o.Offset)).Distinct().Count() == 3, "opening lanes " + i);
+        Check(slot.Select(o => o.Distance).Distinct().Count() > 1, "opening spacing " + i);
     }
     foreach (var kind in new[] { Hazard.Hole, Hazard.Branch, Hazard.Crack, Hazard.Log, Hazard.Water, Hazard.Rock })
     {

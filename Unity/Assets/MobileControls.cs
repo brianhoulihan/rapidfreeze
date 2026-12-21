@@ -29,11 +29,11 @@ namespace RapidFreeze
             return Math.Sign(value) * Math.Max(0f, Math.Min(1f, amount));
         }
 
-        // Only the finger that started on the left owns steering until lifted.
+        // Only the finger that started in the steering area owns steering until lifted.
         // A jump finger never becomes a steering finger when it crosses the middle.
-        public bool Touch(int id, bool began, bool right, float x)
+        public bool Touch(int id, bool began, bool jumpZone, float x)
         {
-            if (began && (Mode == Scheme.Tilt || (Mode == Scheme.Drag && right))) return true;
+            if (began && (Mode == Scheme.Tilt || (Mode == Scheme.Drag && jumpZone))) return true;
             if (Mode != Scheme.Drag) return false;
             if (began && !owner.HasValue)
             {

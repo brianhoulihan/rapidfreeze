@@ -2,11 +2,11 @@ using UnityEngine;
 
 namespace RapidFreeze
 {
-    internal enum ScreenMode { Menu, Skating, Paused, Results, Help, Timer, Controls }
+    internal enum ScreenMode { Menu, Skating, Paused, Results, Help, Timer, Controls, Customize }
     internal enum Control
     {
         None, Start, Pause, Resume, Home, Help, Timer, Timed, Endless, Day, Dusk, Sound, Fullscreen,
-        Apply, Delete, Thirty, Sixty, Ninety, TwoMinutes, Digit, Jump, Controls, Done, Drag, Tilt, Classic, Low, Medium, High, Haptics
+        Apply, Delete, Thirty, Sixty, Ninety, TwoMinutes, Digit, Jump, Controls, Done, Drag, Tilt, Classic, Low, Medium, High, Haptics, Customize, Swap, ResetPads, SavePads
     }
 
     [DisallowMultipleComponent]
@@ -18,7 +18,7 @@ namespace RapidFreeze
         SkatingAudio sound;
         WinterView view;
         Hud hud;
-        bool endless, muted, replaceDigits;
+        bool endless = true, muted, replaceDigits;
         int pendingSeconds;
         ScreenMode mode;
         SkatingRun run;
@@ -47,6 +47,7 @@ namespace RapidFreeze
         void ResetInput()
         {
             steering = 0;
+            hud?.CancelDrag();
             jumpTouches.Clear();
             orientation = Screen.orientation;
             controls.Reset(controls.Mode == Scheme.Tilt ? Input.acceleration.x : 0);
@@ -61,8 +62,8 @@ namespace RapidFreeze
             seconds = Mathf.Clamp(seconds,1,SkatingRun.MaxSeconds);
             sound = new SkatingAudio(gameObject);
             view = new WinterView(transform);
-            controls.Mode = Application.isMobilePlatform
-                ? (Scheme)Mathf.Clamp(PlayerPrefs.GetInt("controls.mode",0),0,2) : Scheme.Classic;
+            int defaultMode = Application.isMobilePlatform ? (int)Scheme.Drag : (int)Scheme.Classic;
+            controls.Mode = (Scheme)Mathf.Clamp(PlayerPrefs.GetInt("controls.mode",defaultMode),0,2);
             if (!CanTilt && controls.Mode == Scheme.Tilt) controls.Mode = Scheme.Drag;
             controls.Sensitivity = Mathf.Clamp(PlayerPrefs.GetInt("controls.sensitivity",1),0,2);
             controls.Haptics = PlayerPrefs.GetInt("controls.haptics",1) != 0;
@@ -89,7 +90,7 @@ namespace RapidFreeze
             sound.Glide(null);
         }
 
-        void OnApplicationPause(bool paused) { if (paused) Pause(); }
+        void OnApplicationPause(bool paused) { if (paused) { hud?.CancelDrag(); Pause(); } }
         void OnApplicationFocus(bool focused) { if (!focused) Pause(); }
 
         void Command(Control key, int digit = 0)
@@ -101,6 +102,13 @@ namespace RapidFreeze
                 case Control.Resume: ResetInput(); mode = ScreenMode.Skating; break;
                 case Control.Controls:
                     controlsFrom = mode;
+                    mode = ScreenMode.Controls;
+                    break;
+                case Control.Customize: mode = ScreenMode.Customize; break;
+                case Control.Swap: hud.SwapPads(); break;
+                case Control.ResetPads: hud.ResetPads(); break;
+                case Control.SavePads:
+                    hud.SavePads();
                     mode = ScreenMode.Controls;
                     break;
                 case Control.Done:
@@ -166,7 +174,7 @@ namespace RapidFreeze
             }
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                Command(mode == ScreenMode.Skating ? Control.Pause :
+                Command(mode == ScreenMode.Customize ? Control.SavePads : mode == ScreenMode.Skating ? Control.Pause :
                     mode == ScreenMode.Paused ? Control.Resume : mode == ScreenMode.Controls ? Control.Done : Control.Home);
                 return;
             }
@@ -182,6 +190,7 @@ namespace RapidFreeze
                 && !Input.GetKeyDown(KeyCode.KeypadEnter)) return;
             switch (mode)
             {
+                case ScreenMode.Customize: Command(Control.SavePads); break;
                 case ScreenMode.Controls: Command(Control.Done); break;
                 case ScreenMode.Timer: Command(Control.Apply); break;
                 case ScreenMode.Help: Command(Control.Home); break;
@@ -201,7 +210,12 @@ namespace RapidFreeze
             bool right = Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow);
             int count = Input.touchCount;
             float span = Mathf.Max(1,Mathf.Min(Screen.width,Screen.height));
-            if (count == 0 && controls.Dragging) controls.Reset(0);
+            bool mouseHeld = !Application.isMobilePlatform && Input.GetMouseButton(0);
+            if (count == 0 && !mouseHeld)
+            {
+                hud.CancelDrag();
+                if (controls.Dragging) controls.Reset(0);
+            }
             for (int i=0;i<Mathf.Max(1,count);i++)
             {
                 Vector2 pos;
@@ -214,6 +228,7 @@ namespace RapidFreeze
                     if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
                     {
                         jumpTouches.Remove(finger);
+                        hud.Release(finger);
                         controls.End(finger);
                         continue;
                     }
@@ -222,7 +237,7 @@ namespace RapidFreeze
                 }
                 else
                 {
-                    if (Application.isMobilePlatform || !Input.GetMouseButton(0)) break;
+                    if (!mouseHeld) break;
                     pos = Input.mousePosition;
                     down = Input.GetMouseButtonDown(0);
                 }
@@ -238,11 +253,16 @@ namespace RapidFreeze
                     }
                     if (key != Control.None) { Command(key,hud.Digit); return; }
                 }
+                if (mode == ScreenMode.Customize)
+                {
+                    hud.EditPad(finger,pos,down);
+                    continue;
+                }
                 if (jumpTouches.Contains(finger) || mode != ScreenMode.Skating) continue;
                 if (pos.y >= Screen.safeArea.yMax - hud.HeaderHeight && (down || controls.Mode == Scheme.Classic)) continue;
-                if (controls.Mode != Scheme.Classic && count > 0)
+                if (controls.Mode != Scheme.Classic)
                 {
-                    if (controls.Touch(finger,down,pos.x >= Screen.width*.5f,pos.x/span)) Jump();
+                    if (controls.Touch(finger,down,down && hud.JumpZone(pos),pos.x/span)) Jump();
                     continue;
                 }
                 if (pos.x < Screen.width*.5f) left = true;
@@ -277,7 +297,7 @@ namespace RapidFreeze
             else
             {
                 bool preview = mode == ScreenMode.Menu || mode == ScreenMode.Help || mode == ScreenMode.Timer ||
-                    (mode == ScreenMode.Controls && controlsFrom == ScreenMode.Menu);
+                    ((mode == ScreenMode.Controls || mode == ScreenMode.Customize) && controlsFrom == ScreenMode.Menu);
                 view.Draw(run,mode == ScreenMode.Menu ? dt : 0,dusk,preview);
             }
         }

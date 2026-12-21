@@ -48,10 +48,13 @@ namespace RapidFreeze.Editor
                     throw new InvalidOperationException("Missing font " + name);
 
             var run = new SkatingRun();
-            run.Advance(5,0);
+            run.Advance(4,0);
             if (run.Course[0].Distance <= run.Distance + 1.5 || run.Points != 100)
-                throw new InvalidOperationException("The opening five seconds should be clear.");
-            run.Advance(2.6,0);
+                throw new InvalidOperationException("The opening four seconds should be clear.");
+            // Test collisions independently of the random opening.
+            run.Course.Clear();
+            run.Course.Add(new Obstacle(Hazard.Hole,run.Distance + 3,0));
+            run.Advance(.5,0);
             if (run.Points != 85 || run.LastHit != Hazard.Hole)
                 throw new InvalidOperationException("The first hole should cost 15 points.");
             var endless = new SkatingRun(1, 12, endless: true);
