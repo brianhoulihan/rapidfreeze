@@ -25,14 +25,14 @@ namespace RapidFreeze.Editor
             };
         }
 
-        [MenuItem("Rapid Freeze/Open river")]
+        [MenuItem("Shiver River/Open river")]
         public static void Open()
         {
             if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 EditorSceneManager.OpenScene(ScenePath);
         }
 
-        [MenuItem("Rapid Freeze/Check project")]
+        [MenuItem("Shiver River/Check project")]
         public static void Check()
         {
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null)
@@ -67,13 +67,13 @@ namespace RapidFreeze.Editor
             Debug.Log("River scene, shaders, fonts, timed collision and endless run checked.");
         }
 
-        [MenuItem("Rapid Freeze/Build Windows player")]
+        [MenuItem("Shiver River/Build Windows player")]
         public static void BuildWindows()
         {
-            Build(BuildTarget.StandaloneWindows64, "Builds/Windows/Rapid Freeze.exe");
+            Build(BuildTarget.StandaloneWindows64, "Builds/Windows/Shiver River.exe");
         }
 
-        [MenuItem("Rapid Freeze/Export iOS project")]
+        [MenuItem("Shiver River/Export iOS project")]
         public static void BuildIOS()
         {
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.iOS)

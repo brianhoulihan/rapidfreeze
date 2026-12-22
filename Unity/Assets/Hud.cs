@@ -111,7 +111,7 @@ namespace RapidFreeze
             float size = Min(76,(w-42)/6.2f);
             float y = portrait ? 108 : w < 940 ? 92 : 84;
             float d = size*.063f;
-            const string name = "RAPID FREEZE";
+            const string name = "SHIVER RIVER";
             for (int j=0;j<2;j++)
             {
                 float r = d*(j==0 ? 1.38f : 1);

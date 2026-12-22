@@ -1,4 +1,4 @@
-# Rapid Freeze for Unity
+# Shiver River for Unity
 
 This folder is a standalone Unity 6.7 LTS project. It contains the C# game, scene, shaders, and fonts. The player generates the landscape, skater, and audio locally. No browser, JavaScript, npm install, or network connection is needed to play a built copy.
 
@@ -6,7 +6,7 @@ This folder is a standalone Unity 6.7 LTS project. It contains the C# game, scen
 
 1. Install [Unity Hub](https://unity.com/download), sign in, and activate your Unity license. Install Unity 6000.7.0f1 to match the editor used by GitHub Actions.
 2. In Unity Hub, use **Add** and select the **Unity** folder containing `Assets`, `Packages`, and `ProjectSettings`. On Windows, you can also double-click **Open Rapid Freeze in Unity.cmd** in the parent folder. For a custom location, set the `UNITY_EDITOR` environment variable to the full path to Unity.exe.
-3. Open **Assets → River** or choose **Rapid Freeze → Open river**. Press **Play**. The scene hierarchy starts with a single Rapid Freeze object. The camera, skater, scenery, and menus appear when Play mode starts.
+3. Open **Assets → River** or choose **Shiver River → Open river**. Press **Play**. The scene hierarchy starts with a single Shiver River object. The camera, skater, scenery, and menus appear when Play mode starts.
 
 ## Play
 
@@ -27,23 +27,23 @@ This folder is a standalone Unity 6.7 LTS project. It contains the C# game, scen
 
 ## Verify and build
 
-Choose **Rapid Freeze → Check project** to check the scene asset, shader imports, fonts, and opening collision. For a quick play check, stay centered for four seconds and verify you still have 100 points. Replay a few times to see different opening layouts. Pause and resume, try both lighting presets, and set a short run to check the results and replay buttons.
+Choose **Shiver River → Check project** to check the scene asset, shader imports, fonts, and opening collision. For a quick play check, stay centered for four seconds and verify you still have 100 points. Replay a few times to see different opening layouts. Pause and resume, try both lighting presets, and set a short run to check the results and replay buttons.
 
 For a jump check, start again, stay centered, and jump at about seven seconds. You should clear the first center hole with 100 points. Check that the skate sound stops in the air and resumes on landing.
 
 To check audio recovery, change the audio output during a run, for example by disconnecting headphones. Resume if paused. Listen for the blades and the next impact. Repeat while muted and verify that the game stays silent until you turn sound back on.
 
-Choose **Rapid Freeze → Build Windows player** to create `Builds/Windows/Rapid Freeze.exe`. Keep the entire output directory together. From a terminal with the project closed, the corresponding Unity editor arguments are `-batchmode -quit -projectPath "<absolute path to Unity folder>" -executeMethod RapidFreeze.Editor.RiverTools.BuildWindows`.
+Choose **Shiver River → Build Windows player** to create `Builds/Windows/Shiver River.exe`. Keep the entire output directory together. From a terminal with the project closed, the corresponding Unity editor arguments are `-batchmode -quit -projectPath "<absolute path to Unity folder>" -executeMethod RapidFreeze.Editor.RiverTools.BuildWindows`.
 
 ## iPhone and TestFlight
 
-For a local export, add **iOS Build Support** to the editor in Unity Hub. Switch to **iOS** in Build Profiles, then choose **Rapid Freeze → Export iOS project**. Unity writes `Builds/iOS/Unity-iPhone.xcodeproj`. Windows can generate the project. Compiling and signing it requires Xcode on a Mac.
+For a local export, add **iOS Build Support** to the editor in Unity Hub. Switch to **iOS** in Build Profiles, then choose **Shiver River → Export iOS project**. Unity writes `Builds/iOS/Unity-iPhone.xcodeproj`. Windows can generate the project. Compiling and signing it requires Xcode on a Mac.
 
 The [iOS TestFlight workflow](../.github/workflows/ios-testflight.yml) checks the release configuration and compares the C# simulation with the browser version on Linux. For a release, a GitHub-hosted Mac checks the iPhone SDK. GameCI activates Unity and exports the scene, then Xcode archives the app, signs it using Apple's cloud-managed signing, and uploads it to App Store Connect. The build number includes the workflow run number and attempt. No Xcode project, archive, or signing key is published as a workflow artifact.
 
 ### One-time setup for the repository owner
 
-Add each value under **Settings → Secrets and variables → Actions → New repository secret** in the Rapid Freeze repository. Secrets in another personal repository do not automatically carry over.
+Add each value under **Settings → Secrets and variables → Actions → New repository secret** in the `rapidfreeze` repository. Secrets in another personal repository do not automatically carry over.
 
 | Secret name | Value |
 | --- | --- |
@@ -61,7 +61,7 @@ Select **Actions → iOS TestFlight → Run workflow**, select **master**, then 
 
 If GitHub cancels a build because no Apple silicon runner is available, include `[intel-mac]` alongside `[testflight]` on the next qualifying push to use the Intel macOS 26 pool for that build. The iPhone target stays the same.
 
-Check the **Build, sign and upload to TestFlight** job and wait for Apple's processing in **App Store Connect → Rapid Freeze → TestFlight**. A green check on the gameplay job alone does not mean a build was uploaded. Verify touch controls, sound, safe areas, and frame rate on an iPhone. Inviting testers and releasing on the public App Store are separate steps.
+Check the **Build, sign and upload to TestFlight** job and wait for Apple's processing in **App Store Connect → Shiver River → TestFlight**. A green check on the gameplay job alone does not mean a build was uploaded. Verify touch controls, sound, safe areas, and frame rate on an iPhone. Inviting testers and releasing on the public App Store are separate steps.
 
 ## Source map
 
