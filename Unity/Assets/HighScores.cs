@@ -61,6 +61,7 @@ namespace RapidFreeze
             if (entries.Count > Limit) entries.RemoveAt(Limit);
         }
 
+        // v1 stores points or survival centiseconds with local finish ticks, preserving the time shown when played.
         public string Serialize() => string.Join(";",entries.ConvertAll(e =>
             e.Value.ToString(Format)+","+e.When.Ticks.ToString(Format)));
     }
