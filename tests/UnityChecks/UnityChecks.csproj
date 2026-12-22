@@ -8,5 +8,6 @@
     <Compile Include="../../Unity/Assets/SkatingRun.cs" />
     <Compile Include="../../Unity/Assets/MobileControls.cs" />
     <Compile Include="../../Unity/Assets/PadLayout.cs" />
+    <Compile Include="../../Unity/Assets/HighScores.cs" />
   </ItemGroup>
 </Project>

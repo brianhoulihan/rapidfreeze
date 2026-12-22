@@ -294,11 +294,72 @@ namespace RapidFreeze
             Button(Control.Done,"Done",cx,cy+201,268,48,false,true,23);
         }
 
+        public HighScores Scores { get; set; }
+        public bool ShowDetails { get; set; }
+
+        void Results(SkatingRun run)
+        {
+            float extra = portrait ? 54 : 0;
+            float top = cy-256-extra, bottom = cy+256+extra;
+            var latest = Scores.Latest;
+            string modeName = run.Endless ? "Endless" : "Timed " + Clock(run.Duration);
+            Label(modeName + (ShowDetails ? "  /  Run details" : "  /  Top 10"),cx,top+30,26,Ink);
+            Fill(cx,top+72,318,40,Plum,18);
+            Label("This run",cx-110,top+72,16,Frost);
+            Label(latest.Score+(run.Endless ? "" : " pts"),cx-11,top+72,24);
+            Label(Scores.Rank == 0 ? "Outside top 10" : "Rank #" + Scores.Rank,
+                cx+99,top+72,Scores.Rank == 0 ? 14 : 18,Peach);
+
+            if (ShowDetails)
+            {
+                Label(run.Endless ? System.Math.Round(run.Distance)+" m skated" :
+                    run.Points == 100 ? "Perfect run!" : run.Points+" / 100 points",cx,cy-128,25,Ink);
+                Label(latest.Date+"   "+latest.Time,cx,cy-96,16,Ink,false);
+                Summary(run,true,cy-58);
+            }
+            else
+            {
+                const int blue = 0x186a9e;
+                float stride = 25 + extra*.18f;
+                float header = top+111;
+                if (Scores.Rank == 0)
+                {
+                    Label(latest.Date+"   "+latest.Time,cx,header-5,14,Ink,false);
+                    header += 19;
+                    stride -= 2;
+                }
+                Label("#",cx-140,header,15,blue);
+                Label(run.Endless ? "Survived" : "Points",cx-83,header,15,blue);
+                Label("Date",cx+15,header,15,blue);
+                Label("Time",cx+113,header,15,blue);
+                for (int i=0; i<HighScores.Limit; i++)
+                {
+                    float y = header+(i+1)*stride;
+                    bool recent = i+1 == Scores.Rank;
+                    Fill(cx,y,318,stride-2,recent ? Peach : i%2 == 0 ? 0xd9effa : 0xeaf6fc,7);
+                    if (recent) Fill(cx-155,y,5,stride-6,Orange,3);
+                    Label((i+1).ToString(),cx-140,y,16,recent ? Plum : blue);
+                    if (i >= Scores.Entries.Count)
+                    {
+                        Label("-",cx-83,y,15,0x81a3b7);
+                        continue;
+                    }
+                    var row = Scores.Entries[i];
+                    Label(row.Score,cx-83,y,17,Ink);
+                    Label(row.Date,cx+15,y,14,Ink,false);
+                    Label(row.Time,cx+113,y,14,Ink,false);
+                }
+            }
+            Button(Control.Start,Application.isMobilePlatform ? "Skate again" : "Skate again  (R)",cx,bottom-96,310,48,false,true,23);
+            Button(Control.ToggleResults,ShowDetails ? "Top 10" : "Run details",cx-80,bottom-39,150,42);
+            Button(Control.Home,"Main menu",cx+80,bottom-39,150,42);
+        }
+
         void Panel(ScreenMode mode,SkatingRun run,int pending)
         {
             if (paint) GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture,
                 ScaleMode.StretchToFill,true,0,Tint(0x0a1636,1,148),0,0);
-            float height = mode == ScreenMode.Paused ? 374 : mode == ScreenMode.Timer ? 434 : 506;
+            float height = mode == ScreenMode.Results ? (portrait ? 620 : 512) : mode == ScreenMode.Paused ? 374 : mode == ScreenMode.Timer ? 434 : 506;
             Fill(cx,cy+7,351,height+4,Ink,33,222);
             Fill(cx,cy,350,height,0xf4fbff,32);
             if (mode == ScreenMode.Timer) Timer(pending);
@@ -322,23 +383,7 @@ namespace RapidFreeze
                 Summary(run,false,cy-45);
                 Button(Control.Home,"Got it",cx,cy+188,268,49,false,true,23);
             }
-            if (mode == ScreenMode.Results)
-            {
-                if (run.Endless)
-                {
-                    Label("Time survived",cx,cy-174,32,Ink);
-                    Label(Clock(System.Math.Floor(run.Elapsed)),cx,cy-125,47,0x186a9e);
-                    Label(System.Math.Round(run.Distance)+" m skated",cx,cy-82,18,Ink,false);
-                }
-                else
-                {
-                    Label(run.Points == 100 ? "Perfect run!" : "Run complete",cx,cy-165,34,Ink);
-                    Label(run.Points+" / 100",cx,cy-103,44,0x186a9e);
-                }
-                Summary(run,true,cy-49);
-                Button(Control.Start,Application.isMobilePlatform ? "Skate again" : "Skate again  (R)",cx,cy+156,268,49,false,true,24);
-                Button(Control.Home,"Main menu",cx,cy+215,268);
-            }
+            if (mode == ScreenMode.Results) Results(run);
         }
 
         public Control Layout(ScreenMode mode,SkatingRun run,bool dusk,bool muted,int pending,float steer,Vector2? tap)

@@ -6,7 +6,7 @@ namespace RapidFreeze
     internal enum Control
     {
         None, Start, Pause, Resume, Home, Help, Timer, Timed, Endless, Day, Dusk, Sound, Fullscreen,
-        Apply, Delete, Thirty, Sixty, Ninety, TwoMinutes, Digit, Jump, Controls, Done, Drag, Tilt, Classic, Low, Medium, High, Haptics, Customize, Swap, ResetPads, SavePads
+        Apply, Delete, Thirty, Sixty, Ninety, TwoMinutes, Digit, Jump, Controls, Done, Drag, Tilt, Classic, Low, Medium, High, Haptics, Customize, Swap, ResetPads, SavePads, ToggleResults
     }
 
     [DisallowMultipleComponent]
@@ -97,6 +97,7 @@ namespace RapidFreeze
         {
             switch (key)
             {
+                case Control.ToggleResults: hud.ShowDetails = !hud.ShowDetails; break;
                 case Control.Start: ResetRun(false); break;
                 case Control.Pause: Pause(); break;
                 case Control.Resume: ResetInput(); mode = ScreenMode.Skating; break;
@@ -297,6 +298,15 @@ namespace RapidFreeze
                 if (run.Finished)
                 {
                     mode = ScreenMode.Results;
+                    string key = HighScores.Key(run);
+                    var scores = new HighScores(run,System.DateTime.Now,PlayerPrefs.GetString(key,""));
+                    hud.Scores = scores;
+                    hud.ShowDetails = false;
+                    if (scores.Rank != 0)
+                    {
+                        PlayerPrefs.SetString(key,scores.Serialize());
+                        PlayerPrefs.Save();
+                    }
                     sound.Glide(null);
                     sound.Finish();
                 }

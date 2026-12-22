@@ -86,6 +86,47 @@ Check(analog.Jump(),"jump while turning");
 analog.Advance(.3,-.5);
 Check(analog.Height > 0 && analog.Velocity < 0,"turn in midair");
 
+// Exercise real completed runs and round-trip the exact PlayerPrefs payload.
+var stamp = new DateTime(2026,12,21,15,24,5);
+SkatingRun CompleteTimed(int holes, int duration=60)
+{
+    var round = new SkatingRun(duration);
+    round.Course.Clear();
+    for (int i=0;i<holes;i++) round.Course.Add(new Obstacle(Hazard.Hole,6+22*i,0));
+    round.Advance(duration,0);
+    return round;
+}
+var perfect = CompleteTimed(0);
+var lower = CompleteTimed(1);
+Check(lower.Points == 85, "timed score fixture");
+Check(HighScores.Key(perfect) != HighScores.Key(CompleteTimed(0,61)), "custom timed boards");
+var firstScore = new HighScores(lower,stamp,"broken;110,3;1,9999999999999999999");
+Check(firstScore.Rank == 1 && firstScore.Entries.Count == 1, "first valid score");
+var best = new HighScores(perfect,stamp.AddSeconds(1),firstScore.Serialize());
+Check(best.Entries[1].When == stamp && best.Entries[1].Value == 85, "score and local time survive reload");
+var middle = new HighScores(lower,stamp.AddSeconds(2),best.Serialize());
+Check(middle.Rank == 2 && middle.Entries[1] == middle.Latest, "highlight latest tied score");
+for (int i=0; i<12; i++)
+    best = new HighScores(perfect,stamp.AddMinutes(i+1),best.Serialize());
+Check(best.Entries.Count == 10 && best.Entries[9].When == stamp.AddMinutes(3), "newest ten equal scores");
+var outside = new HighScores(lower,stamp.AddHours(1),best.Serialize());
+Check(outside.Rank == 0 && outside.Latest.Value == 85 && outside.Serialize() == best.Serialize(), "outside top ten");
+var endlessA = new SkatingRun(30,12,true);
+var endlessB = new SkatingRun(61,12,true);
+Check(HighScores.Key(endlessA) == HighScores.Key(endlessB) &&
+    HighScores.Key(endlessA) != HighScores.Key(perfect), "one separate endless board");
+endlessA.Advance(120,1);
+endlessB.Advance(8,0);
+endlessB.Advance(120,1);
+var shortRun = new HighScores(endlessA,stamp,"");
+var longBoard = new HighScores(endlessB,stamp.AddDays(1),shortRun.Serialize());
+Check(endlessB.Elapsed > endlessA.Elapsed && longBoard.Rank == 1 &&
+    longBoard.Entries[1].Value == (int)Math.Floor(endlessA.Elapsed*100), "longer survival wins");
+bool rejected = false;
+try { new HighScores(new SkatingRun(),stamp,""); }
+catch (InvalidOperationException) { rejected = true; }
+Check(rejected, "unfinished run excluded");
+
 using var doc = JsonDocument.Parse(Console.OpenStandardInput());
 foreach (var scenario in doc.RootElement.EnumerateArray())
 {
