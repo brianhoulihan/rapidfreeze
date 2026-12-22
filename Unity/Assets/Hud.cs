@@ -19,6 +19,8 @@ namespace RapidFreeze
             richText = false, wordWrap = false
         };
 
+        // Re-enable the indicator and its layout editor together. Saved layouts stay intact.
+        static readonly bool ShowDragIndicator = false;
         readonly MobileControls controls;
         readonly bool canTilt;
         public Hud(MobileControls controls, bool canTilt)
@@ -183,7 +185,7 @@ namespace RapidFreeze
                 Button(Control.Jump,"Jump",cx,h-63,128,60,false,run.Height==0,25);
             else if (controls.Mode == Scheme.Drag)
             {
-                DrawSteering(steer,false);
+                if (ShowDragIndicator) DrawSteering(steer,false);
                 if (run.Elapsed < 3.5)
                 {
                     float y = run.Endless && portrait ? 122 : 99;
@@ -288,9 +290,10 @@ namespace RapidFreeze
                 Button(Control.High,"High",cx+98,cy+81,90,42,controls.Sensitivity==2);
             }
             bool haptics = Application.platform == RuntimePlatform.IPhonePlayer;
-            if (drag) Button(Control.Customize,"Customize Layout",haptics ? cx-67 : cx,cy+137,haptics ? 163 : 268,44,false,false,17);
+            bool showLayout = drag && ShowDragIndicator;
+            if (showLayout) Button(Control.Customize,"Customize Layout",haptics ? cx-67 : cx,cy+137,haptics ? 163 : 268,44,false,false,17);
             if (haptics)
-                Button(Control.Haptics,controls.Haptics ? "Haptics on" : "Haptics off",drag ? cx+87 : cx,cy+137,drag ? 123 : 196,44,controls.Haptics,false,16);
+                Button(Control.Haptics,controls.Haptics ? "Haptics on" : "Haptics off",showLayout ? cx+87 : cx,cy+137,showLayout ? 123 : 196,44,controls.Haptics,false,16);
             Button(Control.Done,"Done",cx,cy+201,268,48,false,true,23);
         }
 
@@ -398,7 +401,7 @@ namespace RapidFreeze
             h = safe.height/scale;
             cx = w*.5f;
             cy = h*.5f;
-            MeasurePads();
+            if (ShowDragIndicator) MeasurePads();
             paint = !tap.HasValue;
             if (!paint) point = new Vector2(tap.Value.x,Screen.height-tap.Value.y);
             selected = Control.None;

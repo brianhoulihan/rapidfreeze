@@ -16,7 +16,7 @@ This folder is a standalone Unity 6.7 LTS project. It contains the C# game, scen
 - Start with **Start skating**, Space, or Enter. On desktop, steer with A/D, the arrow keys or the mouse. Jump with **W**, **Up** or the center button.
 - Choose **Controls** from the main menu or pause screen. **Done** saves your choice, steering sensitivity and iPhone haptics preference.
   - **Drag & Tap** (mobile default) — drag anywhere to steer. Tap anywhere to jump, including with another finger while steering. Pause and Sound keep their usual actions.
-    - Choose **Customize Layout** to move the steering indicator or adjust its size and opacity. **Swap sides** mirrors it. **Reset** restores the current orientation. Use **Save**, then **Done**. Portrait and landscape save separately.
+    - The steering indicator and layout editor are hidden. Set `ShowDragIndicator` in `Assets/Hud.cs` to `true` to restore both with saved layouts.
   - **Tilt & Tap** — hold your phone comfortably when starting or resuming to set the neutral angle. Tilt left or right to steer. Tap anywhere below the header to jump. Requires an accelerometer.
   - **Classic** (desktop default) — hold either side to steer and tap **Jump** in the middle.
 - Aim to take off about half a second before reaching an obstacle. You can still steer in the air, with less control. Land before jumping again.
